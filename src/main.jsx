@@ -1,0 +1,1136 @@
+import React, { useState as state, useEffect as effect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BookOpen,
+  Sparkles,
+  ArrowRight,
+  ChevronDown,
+  Bookmark,
+  Menu,
+  X,
+  Clock3,
+  Check,
+  ChevronRight,
+  ArrowLeft,
+  Search,
+  Upload,
+  Trash2,
+  Download,
+  Plus,
+  Save,
+  Play,
+} from "lucide-react";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/playfair-display/wght.css";
+import "@fontsource-variable/playfair-display/wght-italic.css";
+import "@fontsource/noto-serif-devanagari/devanagari-500.css";
+import { courses, bank } from "./content";
+import "./style.css";
+const pages = ["Home", "Courses", "Quiz Studio", "My Progress"];
+const day = () => new Date().toLocaleDateString("sv-SE");
+const levels = ["Beginner", "Intermediate", "Advanced"];
+const all = courses.flatMap((c) => c.lessons);
+const letters = "ABCD";
+const fresh = {
+  name: "Student",
+  done: [],
+  saved: [],
+  tests: [],
+  history: [],
+  days: [],
+};
+const read = () => {
+  try {
+    return JSON.parse(localStorage.avdheyam2) || fresh;
+  } catch {
+    return fresh;
+  }
+};
+let access = "";
+async function agent(data) {
+  const r = await fetch("/api/agent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      count: 5,
+      level: "Beginner",
+      language: "English",
+      code: access,
+      ...data,
+    }),
+  });
+  const d = await r.json();
+  if (!r.ok) throw Error(d.error);
+  return d;
+}
+function App() {
+  const [db, set] = state(read),
+    [page, go] = state("Home"),
+    [popup, pop] = state(""),
+    [menu, toggle] = state(false),
+    [course, select] = state(courses[0]),
+    [idx, lesson] = state(0),
+    [draft, edit] = state(null),
+    [api, status] = state({}),
+    [filter, search] = state(""),
+    [level, setLevel] = state("All"),
+    [error, warn] = state("");
+  effect(() => {
+    fetch("/api/agent")
+      .then((r) => r.json())
+      .then(status)
+      .catch(() => status({ enabled: false }));
+  }, []);
+  effect(() => {
+    try {
+      localStorage.avdheyam2 = JSON.stringify(db);
+    } catch {
+      warn(
+        "Browser storage full or unavailable. Export your quizzes before leaving.",
+      );
+    }
+  }, [db]);
+  effect(() => {
+    window.scrollTo(0, 0);
+    toggle(false);
+    pop("");
+  }, [page, idx]);
+  effect(() => {
+    const close = (e) => {
+      if (e.key === "Escape") {
+        pop("");
+        toggle(false);
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
+  const update = (x) => set((old) => ({ ...old, ...x }));
+  const active = () => [...new Set([...db.days, day()])];
+  let streak = 0,
+    dt = new Date();
+  if (!db.days.includes(day())) dt.setDate(dt.getDate() - 1);
+  while (db.days.includes(dt.toLocaleDateString("sv-SE"))) {
+    streak++;
+    dt.setDate(dt.getDate() - 1);
+  }
+  const goto = (p) => {
+    go(p);
+    toggle(false);
+    pop("");
+    search("");
+    setLevel("All");
+    window.scrollTo(0, 0);
+  };
+  const studio = () => {
+    edit(null);
+    goto(pages[2]);
+  };
+  const start = (q) => {
+    edit(q);
+    goto("Test");
+  };
+  const editor = (q) => {
+    edit(q);
+    goto("Editor");
+  };
+  const open = (c, j = 0) => {
+    select(c);
+    lesson(j);
+    goto("Lesson");
+  };
+  const mark = (i) =>
+    update({
+      saved: db.saved.includes(i)
+        ? db.saved.filter((v) => v !== i)
+        : [...db.saved, i],
+    });
+  const l = course.lessons[idx],
+    home = page === "Home";
+  const nav = (p) => (p === pages[2] ? studio() : goto(p));
+  const card = (c) => {
+    const count = c.lessons.filter((v) => db.done.includes(v.id)).length;
+    return (
+      <article key={c.i}>
+        <button
+          className="cover"
+          onClick={() =>
+            open(
+              c,
+              Math.max(
+                0,
+                c.lessons.findIndex((v) => !db.done.includes(v.id)),
+              ),
+            )
+          }
+        >
+          <img src={"/" + c.img + ".webp"} />
+          <span className="tag">{c.level}</span>
+        </button>
+        <button
+          aria-label={"Bookmark " + c.title}
+          aria-pressed={db.saved.includes(c.i)}
+          className="pin"
+          onClick={() => mark(c.i)}
+        >
+          <Bookmark
+            size={17}
+            fill={db.saved.includes(c.i) ? "currentColor" : "none"}
+          />
+        </button>
+        <div className="pad">
+          <small>{c.sa}</small>
+          <h3>
+            <button onClick={() => open(c)}>{c.title}</button>
+          </h3>
+          <div className="row muted">
+            <BookOpen />3 lessons <Clock3 />
+            15 min
+          </div>
+          <hr />
+          <button
+            className="between accent"
+            onClick={() =>
+              open(
+                c,
+                Math.max(
+                  0,
+                  c.lessons.findIndex((v) => !db.done.includes(v.id)),
+                ),
+              )
+            }
+          >
+            {count === 3
+              ? "Review course"
+              : count
+                ? "Continue course"
+                : "Start course"}
+            <ArrowRight />
+          </button>
+        </div>
+      </article>
+    );
+  };
+  const list = courses.filter(
+    (c) =>
+      (level === "All" || level === c.level) &&
+      (page !== "Saved" || db.saved.includes(c.i)) &&
+      [c.title, c.sa, ...c.lessons.map((x) => x.name)]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+  );
+  const total = db.history.reduce((n, x) => n + x.size, 0);
+  return (
+    <>
+      <header>
+        <div className="wrap between">
+          <button className="brand row" onClick={() => goto("Home")}>
+            <img src="/logo.webp" />
+            <span>
+              Avdheyam<b>SANSKRIT</b>
+            </span>
+          </button>
+          <nav className={menu ? "show" : ""}>
+            {pages.map((p) => (
+              <button
+                key={p}
+                className={
+                  p === page ||
+                  (page === "Lesson" && p === "Courses") ||
+                  (["Editor", "Test"].includes(page) && p === pages[2])
+                    ? "on"
+                    : ""
+                }
+                onClick={() => nav(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </nav>
+          <div className="row tools">
+            <button aria-label="Saved courses" onClick={() => goto("Saved")}>
+              <Bookmark />
+            </button>
+            <i />
+            <button className="row" onClick={() => pop("Profile")}>
+              <strong>{Array.from(db.name)[0].toUpperCase()}</strong>
+              <ChevronDown size={16} />
+            </button>
+            <button
+              className="mobile"
+              aria-label="Menu"
+              onClick={() => toggle(!menu)}
+            >
+              {menu ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {home && (
+        <section className="hero">
+          <div className="wrap">
+            <div className="kicker">
+              <span /> विद्या ददाति विनयम् <span />
+            </div>
+            <h1>
+              Master Sanskrit
+              <br />
+              <em>with confidence.</em>
+            </h1>
+            <p>
+              Explore guided courses, practice with AI-powered quizzes, and
+              track your progress at every step.
+            </p>
+            <div className="row actions">
+              <button className="primary" onClick={() => goto("Courses")}>
+                <BookOpen />
+                Explore Courses
+              </button>
+              <button className="secondary" onClick={studio}>
+                <Sparkles />
+                Create AI Quiz
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+      <main className="wrap">
+        {(home || page === "Courses" || page === "Saved") && (
+          <>
+            <div className="between heading">
+              <div>
+                <div className="eyebrow">
+                  {home ? "START LEARNING" : "LEARNING LIBRARY"}
+                </div>
+                <h2>
+                  {home
+                    ? "Featured Courses"
+                    : page === "Saved"
+                      ? "Saved Courses"
+                      : "All Courses"}
+                </h2>
+              </div>
+              {home && (
+                <button className="link" onClick={() => goto("Courses")}>
+                  View all courses <ArrowRight />
+                </button>
+              )}
+            </div>
+            {!home && (
+              <div className="row filters">
+                <Search />
+                <input
+                  aria-label="Search"
+                  placeholder="Search courses or lessons"
+                  value={filter}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <select
+                  aria-label="Level"
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                >
+                  {["All", ...levels].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="grid">
+              {(home ? courses.slice(0, 3) : list).map(card)}
+            </div>
+            {!list.length && (
+              <p>
+                {page === "Saved" && !db.saved.length
+                  ? "Bookmark a course to find it here."
+                  : "No matching courses."}
+              </p>
+            )}
+            {home && (
+              <div className="panel between daily">
+                <div>
+                  <div className="eyebrow">DAILY PRACTICE</div>
+                  <h3>Five questions for today</h3>Test your recall across all
+                  six courses.
+                </div>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    start({ title: "Daily practice", questions: bank(all, 5) })
+                  }
+                >
+                  Start practice <ArrowRight />
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {page === "Lesson" && (
+          <>
+            <button className="link" onClick={() => goto("Courses")}>
+              <ArrowLeft /> All courses
+            </button>
+            <h2>{course.title}</h2>
+            <div className="split">
+              <aside className="panel">
+                {course.lessons.map((v, j) => (
+                  <button
+                    className={"between item " + (j === idx ? "selected" : "")}
+                    key={v.id}
+                    onClick={() => lesson(j)}
+                  >
+                    {j + 1}. {v.name}
+                    {db.done.includes(v.id) ? <Check /> : <ChevronRight />}
+                  </button>
+                ))}
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    start({
+                      title: course.title,
+                      questions: bank(course.lessons, 10),
+                    })
+                  }
+                >
+                  Course test
+                </button>
+              </aside>
+              <div className="panel">
+                <div className="eyebrow">LESSON {idx + 1} OF 3</div>
+                <h3>{l.name}</h3>
+                <p>{l.body}</p>
+                {l.pairs.map(([a, b]) => (
+                  <div className="pair between" key={a}>
+                    <b>{a}</b>
+                    {b}
+                  </div>
+                ))}
+                <div className="row actions">
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      update({
+                        done: [...new Set([...db.done, l.id])],
+                        days: active(),
+                      });
+                      if (idx < 2) lesson(idx + 1);
+                      else goto("My Progress");
+                    }}
+                  >
+                    <Check />
+                    {idx === 2 ? "Finish lesson" : "Complete & next"}
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() =>
+                      start({ title: l.name, questions: bank([l], 5) })
+                    }
+                  >
+                    Practice lesson
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+        {page === "Quiz Studio" && (
+          <Studio {...{ api, editor, start, db, update }} />
+        )}
+        {page === "Editor" && (
+          <Editor {...{ draft, edit, db, update, start, studio }} />
+        )}
+        {page === "Test" && (
+          <Test
+            key={draft.title}
+            quiz={draft}
+            studio={studio}
+            finish={(r) =>
+              update({
+                history: [r, ...db.history].slice(0, 100),
+                days: active(),
+              })
+            }
+          />
+        )}
+        {page === "My Progress" && (
+          <>
+            <div className="eyebrow">YOUR STUDY RECORD</div>
+            <h2>My Progress</h2>
+            <p>Saved in this browser for {db.name}.</p>
+            <div className="grid">
+              {[
+                [db.done.length + "/18", "Lessons completed"],
+                [
+                  total
+                    ? Math.round(
+                        (db.history.reduce((n, h) => n + h.score, 0) * 100) /
+                          total,
+                      ) + "%"
+                    : "—",
+                  "Quiz accuracy",
+                ],
+                [streak, "Day streak"],
+              ].map(([v, k]) => (
+                <div className="panel" key={k}>
+                  <h2>{v}</h2>
+                  {k}
+                </div>
+              ))}
+            </div>
+            <h3>My courses</h3>
+            {courses.map((c) => (
+              <button
+                key={c.i}
+                className="between item"
+                onClick={() =>
+                  open(
+                    c,
+                    Math.max(
+                      0,
+                      c.lessons.findIndex((v) => !db.done.includes(v.id)),
+                    ),
+                  )
+                }
+              >
+                {c.title}
+                <span>
+                  {c.lessons.filter((v) => db.done.includes(v.id)).length}/3
+                  lessons →
+                </span>
+              </button>
+            ))}
+            <h3>Quiz history</h3>
+            {!total && (
+              <button className="primary" onClick={studio}>
+                Take your first quiz
+              </button>
+            )}
+            {db.history.map((v, i) => (
+              <div className="between item" key={i}>
+                <span>
+                  {v.title} · {v.date} · {v.score}/{v.size}
+                </span>
+                {v.missed.length > 0 && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      start({ title: v.title, questions: v.missed })
+                    }
+                  >
+                    Retry mistakes
+                  </button>
+                )}
+              </div>
+            ))}
+          </>
+        )}
+      </main>
+      <footer className="wrap between">
+        <span>© Avdheyam Sanskrit · Varanasi</span>
+        <a
+          href="https://avdheyam-sanskrit-mastry.vercel.app/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Original portal · Courses & PYQs ↗
+        </a>
+      </footer>
+      {page !== "Test" && (
+        <button
+          aria-label="Ask Guru"
+          className="guru"
+          onClick={() => pop("Ask Guru")}
+        >
+          <Sparkles /> Ask Guru
+        </button>
+      )}
+      {popup && (
+        <div className="overlay" onClick={() => pop("")}>
+          <div
+            className="panel modal"
+            role="dialog"
+            aria-label={popup}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="between">
+              <h3>{popup}</h3>
+              <button aria-label="Close" onClick={() => pop("")}>
+                <X />
+              </button>
+            </div>
+            {popup === "Profile" ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  update({
+                    name: e.target.elements.user.value.trim() || "Student",
+                  });
+                  pop("");
+                }}
+              >
+                <label>
+                  Display name
+                  <input name="user" defaultValue={db.name} maxLength={32} />
+                </label>
+                <p>Your profile, quizzes and progress stay on this device.</p>
+                <button className="primary">Save profile</button>
+              </form>
+            ) : (
+              <Tutor api={api} open={open} />
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+function Code({ api }) {
+  return api.locked ? (
+    <label>
+      Studio access code
+      <input
+        type="password"
+        defaultValue={access}
+        onChange={(e) => (access = e.target.value)}
+      />
+    </label>
+  ) : null;
+}
+function Tutor({ api, open }) {
+  const [q, ask] = state(""),
+    [answer, reply] = state(""),
+    [busy, wait] = state(false);
+  const found = courses
+    .flatMap((c) => c.lessons.map((l, i) => ({ c, l, i })))
+    .filter(({ l, c }) =>
+      (c.title + " " + JSON.stringify(l))
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+    )
+    .slice(0, 4);
+  return (
+    <>
+      <p>
+        {api.enabled
+          ? "Ask a Sanskrit question or find a lesson."
+          : "Search the lesson library. AI answers require a provider key."}
+      </p>
+      <textarea
+        maxLength={500}
+        placeholder="Try sandhi, रामः or literature"
+        value={q}
+        onChange={(e) => {
+          ask(e.target.value);
+          reply("");
+        }}
+      />
+      <Code api={api} />
+      {api.enabled && (
+        <button
+          className="primary"
+          disabled={busy || !q.trim()}
+          onClick={async () => {
+            wait(true);
+            try {
+              reply((await agent({ topic: q, mode: "tutor" })).answer);
+            } catch (e) {
+              reply(e.message);
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          {busy ? "Thinking…" : "Ask Guru"}
+        </button>
+      )}
+      <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
+      {!found.length && !answer && (
+        <p>No matching lesson. Try a shorter keyword.</p>
+      )}
+      {found.map(({ c, l, i }) => (
+        <button key={l.id} className="between item" onClick={() => open(c, i)}>
+          {l.name}
+          <ArrowRight />
+        </button>
+      ))}
+    </>
+  );
+}
+async function extract(file) {
+  if (file.size > 8000000) throw Error("Choose a file under 8 MB.");
+  if (file.name.toLowerCase().endsWith(".txt")) return file.text();
+  const pdf = await import("pdfjs-dist");
+  pdf.GlobalWorkerOptions.workerSrc = (
+    await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
+  ).default;
+  const doc = await pdf.getDocument({ data: await file.arrayBuffer() }).promise;
+  let s = "";
+  for (let i = 1; i <= doc.numPages && s.length <= 12000; i++) {
+    const page = await doc.getPage(i);
+    s += (await page.getTextContent()).items.map((o) => o.str).join(" ") + "\n";
+  }
+  await doc.destroy();
+  if (!s.trim()) throw Error("No text found. Use a text PDF or paste notes.");
+  return s;
+}
+function Studio({ api, editor, start, db, update }) {
+  const [topic, type] = state(""),
+    [notes, write] = state(""),
+    [count, num] = state(5),
+    [level, set] = state("Beginner"),
+    [language, lang] = state("English"),
+    [subject, pick] = state("all"),
+    [busy, wait] = state(""),
+    [msg, say] = state("");
+  const c = courses[subject];
+  async function generate() {
+    wait("Generating…");
+    say("");
+    try {
+      editor(
+        await agent({
+          topic: topic.trim() || "Sanskrit based on these notes",
+          notes,
+          count,
+          level,
+          language,
+          mode: "quiz",
+        }),
+      );
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait("");
+    }
+  }
+  return (
+    <>
+      <div className="eyebrow">PERSONALIZED PRACTICE</div>
+      <h2>Quiz Studio</h2>
+      <p>Generate a draft, check the answers and start practicing.</p>
+      <div className="split studio">
+        <div className="panel">
+          <h3>
+            <Sparkles /> AI quiz maker
+          </h3>
+          <label>
+            Topic or instructions
+            <input
+              value={topic}
+              onChange={(e) => type(e.target.value)}
+              placeholder="e.g. सन्धि for UGC NET"
+              maxLength={500}
+            />
+          </label>
+          <label>
+            Source notes · optional
+            <textarea
+              maxLength={12000}
+              rows="4"
+              placeholder="Paste your Sanskrit text or import notes…"
+              value={notes}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          <div className="between">
+            <label className="link">
+              <Upload />
+              Import PDF or TXT
+              <input
+                hidden
+                type="file"
+                accept=".txt,.pdf"
+                disabled={!!busy}
+                onChange={async (e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  e.target.value = "";
+                  wait("Reading…");
+                  say("");
+                  try {
+                    let s = await extract(file);
+                    write(s.slice(0, 12000));
+                    if (s.length > 12000)
+                      say("Only the first 12,000 characters were imported.");
+                  } catch (err) {
+                    say(err.message);
+                  } finally {
+                    wait("");
+                  }
+                }}
+              />
+            </label>
+            {notes.length}/12000
+          </div>
+          <div className="row options">
+            {[
+              ["Questions", count, [5, 10, 15], (v) => num(+v)],
+              ["Level", level, levels, set],
+              ["Language", language, ["English", "Hindi", "Sanskrit"], lang],
+            ].map(([label, value, items, fn]) => (
+              <label key={label}>
+                {label}
+                <select value={value} onChange={(e) => fn(e.target.value)}>
+                  {items.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <Code api={api} />
+          <p>
+            {api.enabled
+              ? "Generating sends your topic and notes to the configured AI provider. Review each answer."
+              : "AI setup pending. Use the course bank or create a quiz manually."}
+          </p>
+          {msg && <p role="alert">{msg}</p>}
+          <button
+            className="primary"
+            disabled={!!busy || !api.enabled || !(topic + notes).trim()}
+            onClick={generate}
+          >
+            <Sparkles />
+            {busy || "Generate & autofill"}
+          </button>
+        </div>
+        <div>
+          <div className="panel">
+            <h3>Course bank</h3>
+            <p>Auto-fill a quiz from the lessons. No API key needed.</p>
+            <label>
+              Subject
+              <select value={subject} onChange={(e) => pick(e.target.value)}>
+                <option value="all">Mixed practice</option>
+                {courses.map((c) => (
+                  <option key={c.i} value={c.i}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Questions
+              <select value={count} onChange={(e) => num(+e.target.value)}>
+                {[5, 10, 15].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="primary"
+              onClick={() =>
+                editor({
+                  title: c?.title || "Mixed practice",
+                  questions: bank(c?.lessons || all, count),
+                })
+              }
+            >
+              Auto-fill quiz <ArrowRight />
+            </button>
+            <br />
+            <button
+              className="link"
+              onClick={() => editor({ title: "My quiz", questions: [blank()] })}
+            >
+              <Plus /> Build manually
+            </button>
+          </div>
+          <div className="panel">
+            <h3>Saved quizzes</h3>
+            {!db.tests.length && <p>Quizzes you save will appear here.</p>}
+            {db.tests.map((q) => (
+              <div className="between item" key={q.id}>
+                <button onClick={() => editor(q)}>{q.title}</button>
+                <button aria-label="Play" onClick={() => start(q)}>
+                  <Play />
+                </button>
+                <button
+                  aria-label="Delete"
+                  onClick={() => {
+                    if (confirm("Remove saved quiz?"))
+                      update({ tests: db.tests.filter((t) => t.id !== q.id) });
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+const blank = () => ({
+  question: "",
+  options: ["", "", "", ""],
+  correct: 0,
+  why: "",
+});
+function Editor({ draft, edit, db, update, start, studio }) {
+  const [saved, notice] = state(false);
+  const qs = draft.questions;
+  function change(x) {
+    edit({ ...draft, ...x });
+    notice(false);
+  }
+  const patch = (i, x) =>
+    change({ questions: qs.map((q, j) => (j === i ? { ...q, ...x } : q)) });
+  const ok =
+    draft.title.trim() &&
+    qs.every(
+      (q) =>
+        q.question.trim() &&
+        q.options.every((a) => a.trim()) &&
+        new Set(q.options.map((a) => a.trim())).size === 4,
+    );
+  return (
+    <div className="narrow">
+      <button className="link" onClick={studio}>
+        <ArrowLeft /> Quiz Studio
+      </button>
+      <h2>Review quiz</h2>
+      <label>
+        Quiz title
+        <input
+          value={draft.title}
+          onChange={(e) => change({ title: e.target.value })}
+        />
+      </label>
+      <p>
+        Check the selected answer for each question. Edit any field before
+        saving.
+      </p>
+      {qs.map((q, i) => (
+        <div key={i} className="panel">
+          <div className="between">
+            <b>Question {i + 1}</b>
+            <button
+              aria-label="Remove question"
+              disabled={qs.length === 1}
+              onClick={() =>
+                change({ questions: qs.filter((_, j) => i !== j) })
+              }
+            >
+              <Trash2 />
+            </button>
+          </div>
+          <textarea
+            aria-label="Question"
+            value={q.question}
+            onChange={(e) => patch(i, { question: e.target.value })}
+          />
+          {q.options.map((v, k) => (
+            <div className="row" key={k}>
+              <input
+                type="radio"
+                aria-label={"Correct " + letters[k]}
+                checked={q.correct === k}
+                onChange={() => patch(i, { correct: k })}
+              />
+              <input
+                aria-label={"Option " + letters[k]}
+                value={v}
+                onChange={(e) =>
+                  patch(i, {
+                    options: q.options.map((o, j) =>
+                      k === j ? e.target.value : o,
+                    ),
+                  })
+                }
+              />
+            </div>
+          ))}
+          <label>
+            Explanation
+            <textarea
+              value={q.why}
+              onChange={(e) => patch(i, { why: e.target.value })}
+            />
+          </label>
+        </div>
+      ))}
+      <button
+        className="link"
+        onClick={() => change({ questions: [...qs, blank()] })}
+      >
+        <Plus />
+        Add question
+      </button>
+      <div className="dock">
+        {!ok && (
+          <p>Fill in the title, questions and four distinct options each.</p>
+        )}
+        <div className="row">
+          <button
+            disabled={!ok}
+            className="primary"
+            onClick={() => start(draft)}
+          >
+            Start quiz <Play />
+          </button>
+          <button
+            disabled={!ok}
+            className="secondary"
+            onClick={() => {
+              const q = { ...draft, id: draft.id || Date.now() };
+              edit(q);
+              update({ tests: [q, ...db.tests.filter((t) => t.id !== q.id)] });
+              notice(true);
+            }}
+          >
+            <Save />
+            {saved ? "Saved" : "Save"}
+          </button>
+          <button
+            disabled={!ok}
+            className="link"
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob(
+                  [
+                    JSON.stringify(
+                      {
+                        title: draft.title,
+                        questions: qs.map((q) => ({
+                          questionText: q.question,
+                          options: q.options,
+                          correctOption: q.correct,
+                          explanation: q.why,
+                        })),
+                      },
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: "application/json" },
+                ),
+              );
+              a.download = "avdheyam-quiz.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            }}
+          >
+            <Download />
+            JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function Test({ quiz, finish, studio }) {
+  const [qs, load] = state(quiz.questions),
+    [answers, record] = state([]),
+    [i, next] = state(0);
+  const q = qs[i],
+    a = answers[i],
+    missed = qs.filter((v, j) => v.correct !== answers[j]),
+    score = qs.length - missed.length;
+  function retry(items) {
+    load(items);
+    next(0);
+    record([]);
+  }
+  return (
+    <div className="narrow">
+      <button className="link" onClick={studio}>
+        <ArrowLeft /> Quiz Studio
+      </button>
+      <h2>{quiz.title}</h2>
+      <div className="panel">
+        {q ? (
+          <>
+            <div className="eyebrow">
+              QUESTION {i + 1} / {qs.length}
+            </div>
+            <progress max={qs.length} value={answers.length} />
+            <h3>{q.question}</h3>
+            {q.options.map((o, k) => (
+              <button
+                key={k}
+                className={
+                  "answer " +
+                  (a === undefined
+                    ? ""
+                    : q.correct === k
+                      ? "right"
+                      : a === k
+                        ? "wrong"
+                        : "")
+                }
+                disabled={a !== undefined}
+                onClick={() => record([...answers, k])}
+              >
+                {letters[k]}. {o}
+              </button>
+            ))}
+            {a !== undefined && (
+              <>
+                <p>
+                  <b>
+                    {a === q.correct
+                      ? "Correct!"
+                      : "Correct answer · " + letters[q.correct]}
+                  </b>{" "}
+                  {q.why}
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    if (i + 1 === qs.length)
+                      finish({
+                        title: quiz.title,
+                        score,
+                        size: qs.length,
+                        missed,
+                        date: day(),
+                      });
+                    next(i + 1);
+                  }}
+                >
+                  {i + 1 === qs.length ? "See results" : "Next question"}
+                  <ArrowRight />
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="eyebrow">QUIZ COMPLETE</div>
+            <h2>
+              {score} / {qs.length} correct
+            </h2>
+            <div className="row actions">
+              {!!missed.length && (
+                <button className="primary" onClick={() => retry(missed)}>
+                  Retry mistakes
+                </button>
+              )}
+              <button
+                className="secondary"
+                onClick={() => retry(quiz.questions)}
+              >
+                Try again
+              </button>
+            </div>
+            {missed.map((v, j) => (
+              <div key={j}>
+                <hr />
+                <b>{v.question}</b>
+                <p>
+                  {v.options[v.correct]} · {v.why}
+                </p>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
