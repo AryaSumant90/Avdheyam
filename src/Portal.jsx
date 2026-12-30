@@ -1,3 +1,4 @@
+import { bank, courses as studyCourses } from "./content.js";
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import {
   ArrowRight,
@@ -539,6 +540,30 @@ export function Library({ page, session, refresh, goto, start }) {
         )
       )}
       {page === "Quizzes" && (
+        <div className="panel daily">
+          <div className="eyebrow">Free practice</div>
+          <h3>Five quick questions</h3>
+          <p>
+            Practice Sanskrit grammar, literature and vocabulary. No login
+            required.
+          </p>
+          <button
+            className="primary"
+            onClick={() =>
+              start({
+                title: "Mixed practice",
+                questions: bank(
+                  studyCourses.flatMap((c) => c.lessons),
+                  5,
+                ),
+              })
+            }
+          >
+            Start practice <ArrowRight />
+          </button>
+        </div>
+      )}
+      {page === "Quizzes" && u?.role === "admin" && (
         <button className="link actions" onClick={() => goto("Quiz Studio")}>
           <Sparkles />
           Create a practice quiz
@@ -658,7 +683,7 @@ const defaults = {
 };
 export function Admin({ session, studio, editor, goto }) {
   const [data, set] = state(null),
-    [kind, tab] = state("quizzes"),
+    [kind, tab] = state(session.user.role === "admin" ? "quizzes" : "courses"),
     [d, form] = state(null),
     [msg, say] = state(""),
     [busy, wait] = state(false),
@@ -722,10 +747,12 @@ export function Admin({ session, studio, editor, goto }) {
           <div className="eyebrow">{session.user.role} WORKSPACE</div>
           <h2>Admin panel</h2>
         </div>
-        <button className="primary" onClick={studio}>
-          <Sparkles />
-          Create AI quiz
-        </button>
+        {admin && (
+          <button className="primary" onClick={studio}>
+            <Sparkles />
+            Create AI quiz
+          </button>
+        )}
       </div>
       <div className="tabs">
         {Object.keys(data || {}).map((k) => (

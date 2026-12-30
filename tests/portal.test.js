@@ -1,3 +1,4 @@
+import agent from "../api/agent.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
@@ -78,6 +79,55 @@ test(
         isPublished: false,
       };
     await call(student, "save", { kind, data }, 403);
+    process.env.GROQ_API_KEY = "mock";
+    process.env.ADMIN_EMAIL = admin.email;
+    const models = [];
+    const fake = t.mock.method(globalThis, "fetch", async (_, opts) => {
+      models.push(JSON.parse(opts.body).model);
+      if (models.length < 4)
+        return {
+          ok: false,
+          status: 429,
+          headers: new Headers({ "retry-after": "2" }),
+        };
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({ questions: data.questions }),
+              },
+            },
+          ],
+        }),
+      };
+    });
+    const generate = (cookie) =>
+      agent(
+        {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: {
+            mode: "quiz",
+            topic: "sandhi",
+            count: 5,
+            level: "Beginner",
+            language: "Hindi",
+          },
+        },
+        {
+          setHeader() {},
+          status(s) {
+            return { json: () => s };
+          },
+          json: (x) => x,
+        },
+      );
+    assert.equal(await generate(student), 403);
+    assert.equal((await generate(teacher)).questions.length, 5);
+    assert.equal(new Set(models).size, 4);
+    fake.mock.restore();
     const { id } = await call(teacher, "save", { kind, data });
     assert.equal((await call("", "catalog")).quizzes.length, 0);
     await call(teacher, "visibility", { kind, id, publish: true });
@@ -149,6 +199,17 @@ test(
         { $addToSet: { enrolledCourses: course.id.toString() } },
       );
     assert.equal((await lessons()).lectures.length, 1);
+    const batch = await Promise.all(
+      Array.from({ length: 1000 }, () => call("", "catalog")),
+    );
+    assert.ok(
+      batch.every(
+        (r) =>
+          r.quizzes.length === 1 &&
+          r.courses.length === 1 &&
+          !r.quizzes[0].questions,
+      ),
+    );
     await call(teacher, "logout");
     await call(teacher, "admin", {}, 401);
   },

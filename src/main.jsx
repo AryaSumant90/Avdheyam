@@ -92,7 +92,8 @@ function App() {
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
-  const staff = roles(session.user);
+  const staff = roles(session.user),
+    canQuiz = session.user?.role === "admin";
   const [db, set] = state(() => read("avdheyam2")),
     [page, go] = state(initial),
     [popup, pop] = state(""),
@@ -155,6 +156,7 @@ function App() {
     window.scrollTo(0, 0);
   };
   const studio = () => {
+    if (!canQuiz) return goto("Quizzes");
     edit(null);
     goto(pages[2]);
   };
@@ -269,7 +271,7 @@ function App() {
               pages[1],
               "PYQs",
               "Quizzes",
-              pages[2],
+              ...(canQuiz ? [pages[2]] : []),
               pages[3],
               ...(staff ? ["Admin"] : []),
             ].map((p) => (
@@ -343,7 +345,7 @@ function App() {
               </button>
               <button className="secondary" onClick={studio}>
                 <Sparkles />
-                Create AI Quiz
+                {canQuiz ? "Create AI Quiz" : "Take a Quiz"}
               </button>
             </div>
           </div>
@@ -499,7 +501,7 @@ function App() {
             </div>
           </>
         )}
-        {page === "Quiz Studio" && (
+        {canQuiz && page === "Quiz Studio" && (
           <Studio
             {...{
               api: staff ? { ...api, locked: false } : api,
@@ -510,7 +512,7 @@ function App() {
             }}
           />
         )}
-        {page === "Editor" && (
+        {canQuiz && page === "Editor" && (
           <Editor
             {...{ draft, edit, db, update, start, studio, staff, goto }}
           />
@@ -972,7 +974,7 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
   return (
     <div className="narrow">
       <button className="link" onClick={studio}>
-        <ArrowLeft /> Quiz Studio
+        <ArrowLeft /> Quizzes
       </button>
       <h2>Review quiz</h2>
       <label>
@@ -1122,7 +1124,7 @@ function Test({ quiz, finish, studio }) {
   return (
     <div className="narrow">
       <button className="link" onClick={studio}>
-        <ArrowLeft /> Quiz Studio
+        <ArrowLeft /> Quizzes
       </button>
       <h2>{quiz.title}</h2>
       <div className="panel">

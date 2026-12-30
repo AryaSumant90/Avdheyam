@@ -117,6 +117,11 @@ export async function account(db, req, res, b) {
     return {};
   }
   if (a === "signup" || (a === "google" && !user)) {
+    ensure(
+      a !== "signup" || email !== env.ADMIN_EMAIL?.toLowerCase(),
+      "Use Google sign-in for this address.",
+      403,
+    );
     ensure(!user, "Account already exists. Log in instead.", 409);
     ensure(name && name.length <= 60, "Enter your full name.");
     const fields = {
@@ -145,6 +150,7 @@ export async function account(db, req, res, b) {
   await sessions.insertOne({
     _id: hash(secret),
     userId: user._id,
+    googleVerified: a === "google",
     expires: new Date(Date.now() + 604800000),
   });
   cookie(secret);

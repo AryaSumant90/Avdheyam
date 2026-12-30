@@ -152,6 +152,33 @@ async function save(db, user, b) {
   });
   return { id: r.insertedId };
 }
+async function readCatalog(db) {
+  const [courses, quizzes, pyqs] = await Promise.all(
+    ["courses", "quizzes", "pyqs"].map((kind) =>
+      db
+        .collection(kind)
+        .find(kind === "pyqs" ? {} : { isPublished: true }, {
+          projection: { questions: 0 },
+        })
+        .sort(kind === "pyqs" ? { year: -1 } : { createdAt: -1 })
+        .toArray(),
+    ),
+  );
+  return { courses, quizzes, pyqs };
+}
+
+let cached,
+  expires = 0;
+function catalogFor(db) {
+  if (!cached || Date.now() > expires) {
+    expires = Date.now() + 10000;
+    cached = readCatalog(db).catch((err) => {
+      cached = null;
+      throw err;
+    });
+  }
+  return cached;
+}
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   try {
@@ -175,7 +202,9 @@ export default async function handler(req, res) {
         return res.end(Buffer.from(file.bytes.buffer));
       }
       return res.json({
-        configured: !!process.env.MONGODB_URI,
+        configured: await database()
+          .then(() => true)
+          .catch(() => false),
         user: await current(req),
         google: process.env.GOOGLE_CLIENT_ID || "",
         checkout: !!(process.env.KEY_ID && process.env.KEY_SECRET),
@@ -199,22 +228,9 @@ export default async function handler(req, res) {
       a = b.action;
     if (["login", "signup", "logout", "forgot", "reset", "google"].includes(a))
       return res.json(await account(db, req, res, b));
+    if (a === "catalog") return res.json(await catalogFor(db));
     const user = await current(req),
       isStaff = staff(user);
-    if (a === "catalog") {
-      const [courses, quizzes, pyqs] = await Promise.all(
-        ["courses", "quizzes", "pyqs"].map((kind) =>
-          db
-            .collection(kind)
-            .find(kind === "pyqs" ? {} : { isPublished: true }, {
-              projection: { questions: 0 },
-            })
-            .sort(kind === "pyqs" ? { year: -1 } : { createdAt: -1 })
-            .toArray(),
-        ),
-      );
-      return res.json({ courses, quizzes, pyqs });
-    }
     if (a === "open") {
       const kind = b.kind;
       ensure(["courses", "quizzes"].includes(kind));
@@ -264,12 +280,14 @@ export default async function handler(req, res) {
           .toArray(),
       });
     ensure(isStaff, "Staff access required.", 403);
+    if (b.kind === "quizzes")
+      ensure(user.role === "admin", "Only admins can publish quizzes.", 403);
     if (a === "admin") {
       const kinds = [
         "courses",
         "lectures",
         "pyqs",
-        "quizzes",
+        ...(user.role === "admin" ? ["quizzes"] : []),
         ...(user.role === "admin" ? ["users", "payments"] : []),
       ];
       return res.json(
@@ -298,7 +316,11 @@ export default async function handler(req, res) {
         ),
       );
     }
-    if (a === "save") return res.json(await save(db, user, b));
+    if (a === "save") {
+      const result = await save(db, user, b);
+      cached = null;
+      return res.json(result);
+    }
     if (a === "visibility") {
       ensure(["courses", "quizzes"].includes(b.kind));
       await db
@@ -307,6 +329,7 @@ export default async function handler(req, res) {
           { _id: id(b.id) },
           { $set: { isPublished: b.publish === true, updatedAt: new Date() } },
         );
+      cached = null;
       return res.json({});
     }
     if (a === "remove") {
@@ -316,6 +339,7 @@ export default async function handler(req, res) {
         403,
       );
       await db.collection(b.kind).deleteOne({ _id: id(b.id) });
+      cached = null;
       return res.json({});
     }
     ensure(false);

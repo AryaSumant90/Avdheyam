@@ -1,6 +1,7 @@
 import { MongoClient, ObjectId } from "mongodb";
 import { createHash, randomBytes } from "node:crypto";
-let pool;
+let pool,
+  retryAt = 0;
 export function ensure(ok, message = "Invalid request", status = 400) {
   if (!ok)
     throw Object.assign(new Error(message), {
@@ -22,10 +23,13 @@ export async function database() {
     "Database setup pending. The free learning library is available.",
     503,
   );
+  ensure(Date.now() >= retryAt, "Database temporarily unavailable.", 503);
   if (!pool)
     pool = (async () => {
       const client = await new MongoClient(process.env.MONGODB_URI, {
-        maxPoolSize: 5,
+        maxPoolSize: 8,
+        maxIdleTimeMS: 30000,
+        waitQueueTimeoutMS: 5000,
         serverSelectionTimeoutMS: 6000,
       }).connect();
       const db = client.db();
@@ -40,6 +44,7 @@ export async function database() {
       ]);
       return db;
     })().catch((e) => {
+      retryAt = Date.now() + 15000;
       pool = null;
       throw e;
     });
@@ -65,15 +70,20 @@ export async function current(req) {
       },
     },
   );
-  if (u && process.env.ADMIN_USER_ID === String(u._id)) u.role = "admin";
+  if (u && process.env.ADMIN_EMAIL) {
+    const owner =
+      u.email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase();
+    if (owner && s.googleVerified) u.role = "admin";
+    if (!owner && u.role === "admin") u.role = "student";
+  } else if (u && process.env.ADMIN_USER_ID === String(u._id)) u.role = "admin";
   return u;
 }
 export const staff = (u) => ["admin", "teacher"].includes(u?.role);
-export async function limit(db, req, action, max) {
+export async function limit(db, req, action, max, byUser = false) {
   const now = Date.now();
   const key = hash(
     [
-      req.headers["x-real-ip"] || "local",
+      byUser ? "account" : req.headers["x-real-ip"] || "local",
       action,
       Math.floor(now / 600000),
     ].join(":"),
