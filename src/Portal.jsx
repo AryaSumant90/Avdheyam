@@ -23,6 +23,10 @@ const safe = (url) =>
       : /^\/uploads\//.test(url)
         ? old + url
         : "";
+const courseFallback = "/hero.webp";
+function thumbnailFallback(e) {
+  if (!e.currentTarget.src.endsWith(courseFallback)) e.currentTarget.src = courseFallback;
+}
 export const routes = {
   About: "/about",
   Contact: "/contact",
@@ -383,7 +387,7 @@ export function FeaturedCatalog({ session }) {
         {data.courses.map((o) => (
           <article key={o._id}>
             <a className="cover" href={"/courses/" + o._id}>
-              <img src={safe(o.thumbnail) || "/hero.webp"} alt="" loading="lazy" />
+              <img src={safe(o.thumbnail) || courseFallback} alt="" loading="lazy" onError={thumbnailFallback} />
               <span className="tag">{o.level}</span>
             </a>
             <div className="pad">
@@ -693,8 +697,8 @@ export function Library({ page, session, refresh, goto, start }) {
             <div className="grid">
               {list.map((o) => (
                 <article key={o._id} className="pad">
-                  {kind === "courses" && safe(o.thumbnail) && (
-                    <img className="thumb" src={safe(o.thumbnail)} alt="" />
+                  {kind === "courses" && (
+                    <img className="thumb" src={safe(o.thumbnail) || courseFallback} alt="" loading="lazy" onError={thumbnailFallback} />
                   )}
                   <div className="eyebrow">
                     {o.level || o.category} ·{" "}
