@@ -73,44 +73,66 @@ async function agent(data) {
   if (!r.ok) throw Error(d.error);
   return d;
 }
+const shloka =
+  "शरीरं बुद्धिहीनं यत्, सदा मूढं पराजितम्।\nलोको ब्राह्मणहीनस्तु, तथैव रिपुरात्मनः।।";
+const units =
+  typeof Intl.Segmenter === "function"
+    ? Array.from(
+        new Intl.Segmenter("hi", { granularity: "grapheme" }).segment(shloka),
+        (v) => v.segment,
+      )
+    : [shloka];
 function Welcome({ enter }) {
+  const [index, advance] = state(() =>
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? units.length : 0,
+  );
+  const typing = index < units.length;
+  effect(() => {
+    if (!typing) return;
+    const timer = setTimeout(
+      () => advance(index + 1),
+      units[index - 1] === "\n" ? 240 : 55,
+    );
+    return () => clearTimeout(timer);
+  }, [index, typing]);
   return (
     <section className="welcome" lang="hi">
       <div className="invitation">
-        <div className="welcomeBrand">
-          <img src="/logo.webp" alt="" />
-          अवधेयं संस्कृतम्
+        <div className="seal">
+          <img src="/logo.webp" alt="अवधेयं संस्कृतम् का प्रतीक चिह्न" />
         </div>
-        <div className="verseLayout">
-          <figure>
-            <div className="portrait">
-              <img src="/hemant.webp" alt="हेमन्त शास्त्री" />
-            </div>
-            <figcaption>
-              हेमन्त शास्त्री<span>संस्कृत शिक्षक</span>
-            </figcaption>
-          </figure>
-          <div className="verseText">
-            <div className="kicker">
-              <span /> सुविचार <span />
-            </div>
-            <h1 lang="sa">
-              शरीरं बुद्धिहीनं यत्, सदा मूढं पराजितम्।
-              <br />
-              लोको ब्राह्मणहीनस्तु, तथैव रिपुरात्मनः।।
-            </h1>
-            <div className="byline">— हेमन्त:</div>
-            <p>
-              <b>अर्थात्:-</b> जिस प्रकार बुद्धि से हीन शरीर (बल, धन, एवं अन्य कलाएँ होते
-              हुए भी) सदा मूढ एवं पराजित होता है, उसी प्रकार ब्राह्मण से हीन संसार भी
-              आत्मशत्रु (स्वयं का ही शत्रु) की तरह होता है।
-            </p>
-            <div className="signature">!........हेमन्त.......!</div>
-            <button className="primary" onClick={enter}>
-              अध्ययन प्रारम्भ करें <ArrowRight />
-            </button>
-          </div>
+        <div className="welcomeBrand">अवधेयं संस्कृतम्</div>
+        <div className="ornament" aria-hidden="true">
+          <svg viewBox="0 0 60 36" fill="none" stroke="currentColor">
+            <path d="M30 32Q13 19 30 2Q47 19 30 32ZM30 32Q8 32 10 10Q28 14 30 32ZM30 32Q52 32 50 10Q32 14 30 32ZM30 32Q10 37 2 20L11 21M30 32Q50 37 58 20L49 21" />
+          </svg>
         </div>
+        <h1 lang="sa" aria-label={shloka} onClick={() => advance(units.length)}>
+          <span aria-hidden="true">{shloka}</span>
+          <span aria-hidden="true" className={typing ? "typing" : ""}>
+            {units.slice(0, index).join("")}
+            {typing && (
+              <>
+                <i />
+                <i style={{ visibility: "hidden", fontStyle: "normal" }}>
+                  {units.slice(index).join("")}
+                </i>
+              </>
+            )}
+          </span>
+        </h1>
+        <p>
+          <b>भावार्थ</b>जिस प्रकार बुद्धि से हीन शरीर (बल, धन एवं अन्य कलाएँ होते हुए भी)
+          सदा मूढ़ एवं पराजित होता है, उसी प्रकार ब्राह्मण से हीन संसार भी आत्मशत्रु (स्वयं का
+          ही शत्रु) की तरह होता है।
+        </p>
+        <div className="credit">
+          <strong>हेमन्त</strong>
+          <span>छात्र, काशी हिन्दू विश्वविद्यालय</span>
+        </div>
+        <button className="primary" onClick={enter}>
+          अध्ययन प्रारम्भ करें <ArrowRight />
+        </button>
       </div>
     </section>
   );
@@ -402,8 +424,8 @@ function App() {
               </button>
             </div>
             <button className="teacherLink" onClick={() => showWelcome(true)}>
-              <img src="/hemant.webp" alt="" />
-              हेमन्त शास्त्री · सुविचार <ArrowRight />
+              <img src="/logo.webp" alt="" />
+              हेमन्त का सुविचार <ArrowRight />
             </button>
           </div>
         </section>

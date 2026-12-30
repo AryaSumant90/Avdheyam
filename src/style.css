@@ -752,170 +752,207 @@ progress {
 }
 .welcome {
   min-height: 100svh;
-  padding: 5vh 5vw;
   display: grid;
   place-items: center;
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #fff7e7;
+  color: #102e50;
   font-family: "Noto Serif Devanagari", serif;
+  padding: 42px 24px;
+}
+.welcome:before,
+.welcome:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.welcome:before {
+  background: url("/hero.webp") center 58% / cover;
+  opacity: 0.93;
+}
+.welcome:after {
   background:
-    linear-gradient(105deg, #fff5dfba, #fff8e9e8 65%, #fff2d7ad),
-    url(/hero.webp) center/cover;
+    radial-gradient(
+      ellipse 54% 105% at center,
+      #fffbef 36%,
+      #fff8e9f5 51%,
+      #fff6e3bd 66%,
+      transparent 100%
+    ),
+    linear-gradient(90deg, #fff4da87, transparent);
 }
 .invitation {
-  width: min(1120px, 100%);
-  padding: 36px 5% 56px;
-  border-radius: 26px;
-  background: #fffbf2f7;
-  box-shadow: 0 24px 70px #76390e28;
-  outline: 1px solid #d5a95c;
-  outline-offset: -10px;
+  width: min(100%, 760px);
 }
-.welcomeBrand,
-.teacherLink {
+.seal {
+  width: clamp(108px, 16svh, 166px);
+  aspect-ratio: 1;
+  margin: 0 auto 21px;
+  position: relative;
+}
+.seal img {
+  width: 100%;
+  border-radius: 50%;
+  box-shadow: 0 6px 26px #ac642322;
+}
+.seal:before,
+.seal:after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 1px solid #c29042;
+  border-radius: 50%;
+}
+.seal:after {
+  inset: -12px;
+  border: 1px dashed #cc9c54;
+}
+.welcomeBrand {
+  color: #954310;
+  font-size: clamp(24px, 3.6svh, 38px);
+  line-height: 1.5;
+}
+.ornament {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  color: #bd822b;
+  margin: 5px auto 18px;
+}
+.ornament svg {
+  width: 42px;
+  height: 27px;
+}
+.ornament:before,
+.ornament:after {
+  content: "";
+  height: 1px;
+  width: 110px;
+  background: linear-gradient(90deg, transparent, #b87c24);
+}
+.ornament:after {
+  transform: rotate(180deg);
+}
+.welcome h1 {
+  display: grid;
+  font: 500 clamp(25px, min(3.2vw, 5svh), 46px)/1.55 "Noto Serif Devanagari";
+  margin: 0;
+  letter-spacing: 0;
+  white-space: pre-line;
+}
+.welcome h1 span {
+  grid-area: 1/1;
+}
+.welcome h1 span:first-child {
+  visibility: hidden;
+}
+.typing > i:first-child:after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  margin-right: -2px;
+  height: 1em;
+  background: #b45819;
+  vertical-align: middle;
+}
+.welcome p {
+  color: #424042;
+  max-width: 630px;
+  margin: 19px auto 20px;
+  font-size: clamp(17px, 2.23svh, 21px);
+  line-height: 1.78;
+  text-wrap: balance;
+}
+.welcome p b {
+  color: #984619;
+  margin-right: 9px;
+}
+.credit strong {
+  font-weight: 500;
+  color: #954310;
+  font-size: 23px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
 }
-.welcomeBrand {
-  font-size: 26px;
-  margin: 0 auto 34px;
+.credit strong:before,
+.credit strong:after {
+  content: "";
+  width: 32px;
+  height: 1px;
+  background: #c59046;
 }
-.welcomeBrand img {
-  width: 68px;
-  border-radius: 50%;
-}
-.verseLayout {
-  display: grid;
-  grid-template-columns: 32% 1fr;
-  gap: 7%;
-  align-items: center;
-}
-.verseLayout figure {
-  margin: 0;
-  text-align: center;
-}
-.portrait {
-  border-radius: 50% 50% 12px 12px;
-  border: 1px solid #b97a2e;
-  padding: 7px;
-  background: #fff5dd;
-  box-shadow: 0 14px 24px #673c141a;
-}
-.portrait img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4/5;
-  object-fit: cover;
-  border-radius: inherit;
-}
-.verseLayout figcaption {
-  font-size: 25px;
-  margin-top: 24px;
-}
-.verseLayout figcaption span {
-  display: block;
-  color: #975320;
-  font-size: 16px;
-}
-.verseText h1 {
-  font: 500 clamp(22px, 2.35vw, 33px)/1.68 "Noto Serif Devanagari";
-  letter-spacing: 0;
-  margin: 16px 0 0;
-}
-.verseText p {
-  font-size: clamp(17px, 1.45vw, 21px);
-  line-height: 1.85;
-  color: #38455a;
-  margin: 16px 0 8px;
-  border-top: 1px solid #e7cca0;
-  padding-top: 22px;
-}
-.byline,
-.signature,
-.verseText b {
-  color: #a34b18;
-}
-.byline,
-.signature {
-  text-align: right;
-  font-size: 18px;
-}
-.verseText .primary {
-  margin-top: 12px;
-  padding-top: 5px;
+.credit span {
   font-size: 17px;
-  font-weight: 500;
+}
+.welcome .primary {
+  font: 500 18px "Noto Serif Devanagari";
+  margin-top: 25px;
+  padding: 7px 27px 0;
+  min-height: 55px;
+  box-shadow: 0 6px 18px #18324725;
+}
+.welcome .primary svg {
+  margin-top: -6px;
+  color: #ffda92;
 }
 .teacherLink {
-  margin-top: 22px;
-  color: #85451d;
-  font-family: "Noto Serif Devanagari";
-  font-size: 16px;
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #884713;
+  font: 500 16px "Noto Serif Devanagari";
 }
 .teacherLink img {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
+  width: 35px;
   border-radius: 50%;
 }
-@media (max-width: 760px) {
+@media (max-width: 1050px) {
+  .welcome:after {
+    background: radial-gradient(
+      ellipse 85% 66% at 50% 45%,
+      #fffaf0 35%,
+      #fff8e9e8 73%,
+      #fff6e352
+    );
+  }
+}
+@media (max-width: 650px) {
   .welcome {
-    padding: 14px 10px;
+    padding: 40px 12px 78px;
   }
-  .invitation {
-    padding: 25px 17px 28px;
-    outline-offset: -6px;
+  .welcome:before {
+    background-position: 76% bottom;
   }
-  .welcomeBrand {
-    font-size: 20px;
-    margin-bottom: 18px;
+  .welcome h1 {
+    font-size: 5.35vw;
+    line-height: 1.8;
   }
-  .welcomeBrand img {
-    width: 45px;
+  .welcome p {
+    font-size: 16px;
+    max-width: 95%;
+    margin: 15px auto;
   }
-  .verseLayout {
-    display: block;
+  .ornament {
+    margin-bottom: 14px;
   }
-  .portrait {
-    width: 110px;
-    margin: auto;
-    border-radius: 50%;
-    padding: 4px;
-  }
-  .portrait img {
-    aspect-ratio: 1;
-  }
-  .verseLayout figcaption {
-    font-size: 19px;
-    margin: 10px 0 16px;
-  }
-  .verseLayout figcaption span {
-    font-size: 14px;
-  }
-  .verseText {
-    text-align: center;
-  }
-  .verseText .kicker,
   .teacherLink {
-    justify-content: center;
     margin-inline: auto;
   }
-  .verseText h1 {
-    font-size: clamp(15px, 4.65vw, 24px);
-    margin-top: 10px;
-  }
-  .verseText p {
-    text-align: left;
+  .credit span {
     font-size: 16px;
-    line-height: 1.72;
-    padding-top: 12px;
-    margin-top: 8px;
   }
-  .signature,
-  .byline {
-    font-size: 15px;
+  .welcome .primary {
+    margin-top: 20px;
   }
-  .verseText .primary {
-    margin-top: 18px;
+  .seal {
+    width: 112px;
   }
 }
