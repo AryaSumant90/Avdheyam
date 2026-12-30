@@ -4,6 +4,8 @@ import { Info, info, Paths, track, tracks } from "./Info";
 import {
   Account,
   Library,
+  FeaturedCatalog,
+  ResourceLibrary,
   Admin,
   Publish,
   request,
@@ -21,6 +23,11 @@ import {
   BookOpen,
   FileText,
   GraduationCap,
+  FolderOpen,
+  Layers,
+  Video,
+  BookMarked,
+  ClipboardList,
   Sparkles,
   ArrowRight,
   ChevronDown,
@@ -474,27 +481,31 @@ function App() {
       )}
       <main className="wrap">
         {home && (
-          <>
-            <div className="homePaths"><Paths /></div>
-            <section className="homeResources" lang="hi">
-              <h2>अध्ययन सामग्री एवं परीक्षा अभ्यास</h2>
-              <div className="grid">
-                {[
-                  [BookOpen, "ऑनलाइन पाठ्यक्रम", "उपलब्ध वीडियो, लाइव कक्षाएँ और नोट्स", "Courses"],
-                  [FileText, "पिछले वर्षों के प्रश्नपत्र", "परीक्षा एवं वर्ष के अनुसार प्रश्नपत्र", "PYQs"],
-                  [GraduationCap, "मॉक टेस्ट एवं प्रश्नोत्तरी", "विषयवार अभ्यास परीक्षाएँ", "Quizzes"],
-                ].map(([Icon, title, description, destination]) => (
-                  <button key={destination} className="panel resourceCard" onClick={() => goto(destination)}>
-                    <Icon />
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                    <span className="link">देखें <ArrowRight /></span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </>
+          <section className="browseSection" aria-labelledby="browse-title">
+            <h2 id="browse-title">Browse <span lang="hi">अध्ययन विकल्प</span></h2>
+            <div className="browseGrid">
+              {[
+                [FolderOpen, "Live Courses", "/courses?mode=live"],
+                [Layers, "UGC NET", "/courses?level=UGC_NET"],
+                [GraduationCap, "Assistant Professor", "/courses?level=ASSISTANT_PROFESSOR"],
+                [FolderOpen, "TGT PGT", "/courses?level=TGT_PGT"],
+                [ClipboardList, "Test Series", "/quizzes"],
+                [Video, "Free Videos", "/resources?type=video"],
+                [BookOpen, "E-books", "/resources?type=ebook"],
+                [BookMarked, "Syllabus", "/resources?type=syllabus"],
+                [FileText, "Previous Year Papers", "/pyq"],
+              ].map(([Icon, title, href]) => (
+                <a className="browseTile" href={href} key={href}>
+                  <span className="browseIcon"><Icon aria-hidden="true" /></span>
+                  <span>{title}</span>
+                  <ChevronRight aria-hidden="true" className="browseChevron" />
+                </a>
+              ))}
+            </div>
+          </section>
         )}
+        {home && <FeaturedCatalog session={session} />}
+        {page === "Resources" && <ResourceLibrary session={session} />}
         {info[page] && <Info {...{ page, goto }} />}
         {page === "Courses" && <Paths compact />}
         {page === "Admin" && session.user && !staff && (
@@ -519,7 +530,7 @@ function App() {
           <Library key={page} {...{ session, goto, page, refresh, start }} />
         )}
 
-        {(home || page === "Courses" || page === "Saved") && (
+        {(home || (page === "Courses" && new URLSearchParams(location.search).get("mode") !== "live") || page === "Saved") && (
           <>
             <div className="between heading">
               <div>
@@ -613,6 +624,7 @@ function App() {
             )}
           </>
         )}
+        {home && <Paths />}
         {home && (
           <section className="panel homeFounder" lang="hi">
             <img src="/hemant-saini.webp" alt="हेमन्तः" width="719" height="1280" loading="lazy" />

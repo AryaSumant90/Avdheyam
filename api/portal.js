@@ -26,12 +26,25 @@ const url = (v) => {
 const levels = ["UG", "PG", "UGC_NET", "TGT", "PGT", "DSSSB", "GATE", "ASSISTANT_PROFESSOR"];
 async function save(db, user, b) {
   const { kind, data: d } = b;
-  ensure(["courses", "quizzes", "pyqs", "lectures"].includes(kind) && d);
+  ensure(["courses", "quizzes", "pyqs", "lectures", "avResources"].includes(kind) && d);
   const collection = db.collection(kind);
   const doc = { title: str(d.title), updatedAt: new Date() };
   if (kind === "courses" || kind === "quizzes") {
     doc.price = checkedPrice(d.price);
     doc.isPublished = d.isPublished === true;
+  }
+  if (kind === "avResources") {
+    ensure(["video", "ebook", "syllabus"].includes(d.resourceType), "Choose a resource type.");
+    ensure([...levels, "General"].includes(d.category), "Choose a category.");
+    const fileUrl = url(d.fileUrl);
+    ensure(fileUrl, "Enter a public HTTPS link.");
+    Object.assign(doc, {
+      resourceType: d.resourceType,
+      category: d.category,
+      description: str(d.description || "", 5000, true),
+      fileUrl,
+      isPublished: d.isPublished === true,
+    });
   }
   if (kind === "courses") {
     ensure(levels.includes(d.level));
@@ -164,7 +177,34 @@ async function readCatalog(db) {
         .toArray(),
     ),
   );
-  return { courses, quizzes, pyqs };
+  const publishedIds = courses.map((o) => o._id);
+  const freeIds = courses.filter((o) => cost("courses", o) === 0).map((o) => o._id);
+  const [resources, liveCourseIds, publicLectures] = await Promise.all([
+    db.collection("avResources").find({ isPublished: true }, {
+      projection: { title: 1, description: 1, category: 1, resourceType: 1, fileUrl: 1 },
+    }).sort({ createdAt: -1 }).toArray(),
+    db.collection("lectures").distinct("courseId", {
+      courseId: { $in: publishedIds }, type: "live",
+    }),
+    db.collection("lectures").find({
+      courseId: { $in: publishedIds },
+      $or: [{ isFree: true }, { courseId: { $in: freeIds } }],
+      videoUrl: { $type: "string", $ne: "" },
+    }, { projection: { title: 1, description: 1, courseId: 1, videoUrl: 1 } }).toArray(),
+  ]);
+  const courseMap = new Map(courses.map((o) => [String(o._id), o]));
+  return {
+    courses, quizzes, pyqs,
+    liveCourseIds: liveCourseIds.map(String),
+    resources: [...resources, ...publicLectures.map((l) => ({
+      _id: "lecture-" + l._id,
+      resourceType: "video",
+      title: l.title,
+      description: l.description,
+      category: courseMap.get(String(l.courseId))?.level,
+      fileUrl: l.videoUrl,
+    }))],
+  };
 }
 
 let cached,
@@ -309,6 +349,7 @@ export default async function handler(req, res) {
         "courses",
         "lectures",
         "pyqs",
+        "avResources",
         ...(user.role === "admin" ? ["quizzes"] : []),
         ...(user.role === "admin" ? ["users", "payments"] : []),
       ];
@@ -344,7 +385,7 @@ export default async function handler(req, res) {
       return res.json(result);
     }
     if (a === "visibility") {
-      ensure(["courses", "quizzes"].includes(b.kind));
+      ensure(["courses", "quizzes", "avResources"].includes(b.kind));
       await db
         .collection(b.kind)
         .updateOne(
