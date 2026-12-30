@@ -46,3 +46,25 @@ test("mock provider, validation and access code", async (t) => {
   req.body.code = "code";
   assert.equal(await handler(req, res), 403);
 });
+import { buildQuiz } from "../src/quizBatch.js";
+test("100-question mixed bank and resumable AI batches with duplicate filtering", async () => {
+  const all = bank(
+    courses.flatMap((c) => c.lessons),
+    100,
+  );
+  assert.equal(new Set(all.map((q) => q.question)).size, 100);
+  let partial,
+    attempts = 0;
+  const request = async ({ previous, count }) => {
+    attempts++;
+    if (attempts === 3) throw Error("rate limited");
+    const i = previous.length - (attempts === 2 ? 1 : 0);
+    return { title: "Test", questions: all.slice(i, i + count) };
+  };
+  const run = () =>
+    buildQuiz({ count: 100 }, request, (x) => (partial = x), partial);
+  await assert.rejects(run, /rate limited/);
+  assert.equal(partial.questions.length, 19);
+  const result = await run();
+  assert.deepEqual(result.questions, all);
+});

@@ -128,6 +128,10 @@ test(
     assert.equal((await generate(teacher)).questions.length, 5);
     assert.equal(new Set(models).size, 4);
     fake.mock.restore();
+    data.questions = bank(
+      courses.flatMap((c) => c.lessons),
+      100,
+    );
     const { id } = await call(teacher, "save", { kind, data });
     assert.equal((await call("", "catalog")).quizzes.length, 0);
     await call(teacher, "visibility", { kind, id, publish: true });
@@ -167,7 +171,7 @@ test(
     assert.equal((await call(student, "receipts")).payments.length, 1);
     assert.equal(
       (await call(student, "open", { id, kind })).questions.length,
-      5,
+      100,
     );
     const course = await call(teacher, "save", {
       kind: "courses",

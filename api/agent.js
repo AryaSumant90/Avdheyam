@@ -64,7 +64,8 @@ export default async function handler(req, res) {
     count,
     level,
     language,
-    code,
+    previous = [],
+    total = count,
     mode,
   } = req.body || {};
   if (!["quiz", "tutor"].includes(mode)) return fail(400, "Invalid mode.");
@@ -87,7 +88,15 @@ export default async function handler(req, res) {
     topic.length > 500 ||
     typeof notes !== "string" ||
     notes.length > 12000 ||
-    ![5, 10, 15].includes(count) ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > 15 ||
+    !Number.isInteger(total) ||
+    total < count ||
+    total > 100 ||
+    !Array.isArray(previous) ||
+    previous.length > 100 ||
+    previous.some((q) => typeof q !== "string" || q.length > 120) ||
     !["Hindi", "English", "Sanskrit"].includes(language) ||
     !["Beginner", "Intermediate", "Advanced"].includes(level)
   )
@@ -101,7 +110,7 @@ export default async function handler(req, res) {
     (quiz
       ? "Generate exactly " +
         count +
-        ' distinct, accurate Sanskrit MCQs on the requested topic. Base on supplied notes if present. Return {"title":"short quiz title","questions":[{"question":"...","options":["A","B","C","D"],"correct":0,"why":"brief teaching explanation"}]}. Use four distinct answers with one correct, vary zero-based correct index.'
+        ' distinct, accurate Sanskrit MCQs on the requested topic. Base on supplied notes if present. This is one batch of a larger test. Cover a fresh subtopic, avoid repeating or paraphrasing previous questions, and do not number questions. Return {"title":"short quiz title","questions":[{"question":"...","options":["A","B","C","D"],"correct":0,"why":"brief teaching explanation"}]}. Use four distinct answers with one correct, vary zero-based correct index.'
       : 'Never generate quizzes, tests or question banks. Answer only individual Sanskrit study questions with a concise explanation and example. Return {"answer":"plain text"}');
   const deadline = Date.now() + 50000;
   let limited = false;
@@ -126,7 +135,12 @@ export default async function handler(req, res) {
             : {}),
           messages: [
             { role: "system", content: system },
-            { role: "user", content: JSON.stringify({ topic, notes }) },
+            {
+              role: "user",
+              content: JSON.stringify(
+                quiz ? { topic, notes, total, previous } : { topic, notes },
+              ),
+            },
           ],
           max_tokens: quiz ? 6000 : 750,
           response_format: { type: "json_object" },

@@ -112,13 +112,13 @@ export const courses = [
       [
         "Reading",
         "The present stem पठ connects to endings that indicate person and number. Sanskrit often leaves out the pronoun because the ending identifies it.",
-        "पठामि|I read;पठसि|you read (singular);पठति|he or she reads;पठावः|we two read;पठन्ति|they read (plural)",
+        "पठामि|I read;पठसि|you read (singular);पठति|he or she reads;पठावः|we two read;पठन्ति|they read (plural);पठामः|we read (plural)",
         "Translate",
       ],
       [
         "Going",
         "The root गम् uses गच्छ in the present. Listen for the same endings as पठ. Note the long vowel in गच्छामि.",
-        "गच्छामि|I go;गच्छसि|you go (singular);गच्छति|he or she goes;गच्छावः|we two go;गच्छन्ति|they go (plural)",
+        "गच्छामि|I go;गच्छसि|you go (singular);गच्छति|he or she goes;गच्छावः|we two go;गच्छन्ति|they go (plural);गच्छामः|we go (plural)",
         "Translate",
       ],
       [

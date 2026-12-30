@@ -1,3 +1,4 @@
+import { buildQuiz, sizes } from "./quizBatch";
 import { Info, info, Paths, track } from "./Info";
 import {
   Account,
@@ -58,8 +59,9 @@ const read = (key) => {
   }
 };
 let access = "";
-async function agent(data) {
+async function agent(data, signal) {
   const r = await fetch("/api/agent", {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -741,9 +743,7 @@ function App() {
           </button>
           <button onClick={() => goto("Admin")}>एडमिन पैनल</button>
         </div>
-        <div className="creditLine">
-          © {new Date().getFullYear()} Avdheyam
-        </div>
+        <div className="creditLine">© {new Date().getFullYear()} Avdheyam</div>
       </footer>
       {page !== "Test" && (
         <button
@@ -898,22 +898,40 @@ function Studio({ api, editor, start, db, update }) {
     [busy, wait] = state(""),
     [msg, say] = state("");
   const c = courses[subject];
+  const [bankCount, setBankCount] = state(5),
+    [partial, saveBatch] = state(null);
+  const controller = React.useRef(null);
+  effect(() => () => controller.current?.abort(), []);
+  const settings = {
+    topic: topic.trim() || "Sanskrit based on these notes",
+    notes,
+    count,
+    level,
+    language,
+    mode: "quiz",
+  };
+  const signature = JSON.stringify(settings);
+  const saved = partial?.signature === signature ? partial.quiz : undefined;
   async function generate() {
+    const job = new AbortController();
+    controller.current = job;
     wait("Generating…");
     say("");
     try {
-      editor(
-        await agent({
-          topic: topic.trim() || "Sanskrit based on these notes",
-          notes,
-          count,
-          level,
-          language,
-          mode: "quiz",
-        }),
+      const quiz = await buildQuiz(
+        settings,
+        agent,
+        (quiz) => saveBatch({ signature, quiz }),
+        saved,
+        job.signal,
       );
+      if (!job.signal.aborted) editor(quiz);
     } catch (e) {
-      say(e.message);
+      say(
+        job.signal.aborted
+          ? "Paused. Resume here to keep completed questions."
+          : e.message,
+      );
     } finally {
       wait("");
     }
@@ -925,75 +943,80 @@ function Studio({ api, editor, start, db, update }) {
       <p>Generate a draft, check the answers and start practicing.</p>
       <div className="split studio">
         <div className="panel">
-          <h3>
-            <Sparkles /> AI quiz maker
-          </h3>
-          <label>
-            Topic or instructions
-            <input
-              value={topic}
-              onChange={(e) => type(e.target.value)}
-              placeholder="e.g. सन्धि for UGC NET"
-              maxLength={500}
-            />
-          </label>
-          <label>
-            Source notes · optional
-            <textarea
-              maxLength={12000}
-              rows="4"
-              placeholder="Paste your Sanskrit text or import notes…"
-              value={notes}
-              onChange={(e) => write(e.target.value)}
-            />
-          </label>
-          <div className="between">
-            <label className="link">
-              <Upload />
-              Import PDF or TXT
+          <fieldset
+            disabled={!!busy}
+            style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+          >
+            <h3>
+              <Sparkles /> AI quiz maker
+            </h3>
+            <label>
+              Topic or instructions
               <input
-                hidden
-                type="file"
-                accept=".txt,.pdf"
-                disabled={!!busy}
-                onChange={async (e) => {
-                  const file = e.target.files[0];
-                  if (!file) return;
-                  e.target.value = "";
-                  wait("Reading…");
-                  say("");
-                  try {
-                    let s = await extract(file);
-                    write(s.slice(0, 12000));
-                    if (s.length > 12000)
-                      say("Only the first 12,000 characters were imported.");
-                  } catch (err) {
-                    say(err.message);
-                  } finally {
-                    wait("");
-                  }
-                }}
+                value={topic}
+                onChange={(e) => type(e.target.value)}
+                placeholder="e.g. सन्धि for UGC NET"
+                maxLength={500}
               />
             </label>
-            {notes.length}/12000
-          </div>
-          <div className="row options">
-            {[
-              ["Questions", count, [5, 10, 15], (v) => num(+v)],
-              ["Level", level, levels, set],
-              ["Language", language, ["English", "Hindi", "Sanskrit"], lang],
-            ].map(([label, value, items, fn]) => (
-              <label key={label}>
-                {label}
-                <select value={value} onChange={(e) => fn(e.target.value)}>
-                  {items.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
+            <label>
+              Source notes · optional
+              <textarea
+                maxLength={12000}
+                rows="4"
+                placeholder="Paste your Sanskrit text or import notes…"
+                value={notes}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            <div className="between">
+              <label className="link">
+                <Upload />
+                Import PDF or TXT
+                <input
+                  hidden
+                  type="file"
+                  accept=".txt,.pdf"
+                  disabled={!!busy}
+                  onChange={async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    e.target.value = "";
+                    wait("Reading…");
+                    say("");
+                    try {
+                      let s = await extract(file);
+                      write(s.slice(0, 12000));
+                      if (s.length > 12000)
+                        say("Only the first 12,000 characters were imported.");
+                    } catch (err) {
+                      say(err.message);
+                    } finally {
+                      wait("");
+                    }
+                  }}
+                />
               </label>
-            ))}
-          </div>
-          <Code api={api} />
+              {notes.length}/12000
+            </div>
+            <div className="row options">
+              {[
+                ["Questions", count, sizes, (v) => num(+v)],
+                ["Level", level, levels, set],
+                ["Language", language, ["English", "Hindi", "Sanskrit"], lang],
+              ].map(([label, value, items, fn]) => (
+                <label key={label}>
+                  {label}
+                  <select value={value} onChange={(e) => fn(e.target.value)}>
+                    {items.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <Code api={api} />
+          </fieldset>
           <p>
             {api.enabled
               ? "Generating sends your topic and notes to the configured AI provider. Review each answer."
@@ -1006,16 +1029,44 @@ function Studio({ api, editor, start, db, update }) {
             onClick={generate}
           >
             <Sparkles />
-            {busy || "Generate & autofill"}
+            {busy ||
+              (saved?.questions.length
+                ? "Resume generation"
+                : "Generate & autofill")}
           </button>
+          {busy === "Generating…" && (
+            <button
+              className="link"
+              onClick={() => controller.current?.abort()}
+            >
+              Pause
+            </button>
+          )}
+          {(busy === "Generating…" || saved) && (
+            <div role="status">
+              <progress value={saved?.questions.length || 0} max={count} />
+              {saved?.questions.length || 0} / {count} questions ready · Keep
+              this page open.
+            </div>
+          )}
         </div>
         <div>
           <div className="panel">
             <h3>Course bank</h3>
-            <p>Auto-fill a quiz from the lessons. No API key needed.</p>
+            <p>
+              Mixed practice includes up to 100 questions. Single courses offer
+              up to 15.
+            </p>
             <label>
               Subject
-              <select value={subject} onChange={(e) => pick(e.target.value)}>
+              <select
+                value={subject}
+                onChange={(e) => {
+                  pick(e.target.value);
+                  if (e.target.value !== "all" && bankCount > 15)
+                    setBankCount(15);
+                }}
+              >
                 <option value="all">Mixed practice</option>
                 {courses.map((c) => (
                   <option key={c.i} value={c.i}>
@@ -1026,8 +1077,11 @@ function Studio({ api, editor, start, db, update }) {
             </label>
             <label>
               Questions
-              <select value={count} onChange={(e) => num(+e.target.value)}>
-                {[5, 10, 15].map((n) => (
+              <select
+                value={bankCount}
+                onChange={(e) => setBankCount(+e.target.value)}
+              >
+                {(c ? [5, 10, 15] : sizes).map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
@@ -1037,7 +1091,7 @@ function Studio({ api, editor, start, db, update }) {
               onClick={() =>
                 editor({
                   title: c?.title || "Mixed practice",
-                  questions: bank(c?.lessons || all, count),
+                  questions: bank(c?.lessons || all, bankCount),
                 })
               }
             >
@@ -1105,7 +1159,7 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
       <button className="link" onClick={studio}>
         <ArrowLeft /> Quizzes
       </button>
-      <h2>Review quiz</h2>
+      <h2>Review quiz · {qs.length} questions</h2>
       <label>
         Quiz title
         <input
