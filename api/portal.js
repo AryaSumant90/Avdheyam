@@ -1,0 +1,333 @@
+import { ObjectId } from "mongodb";
+import { database, current, ensure, id, staff } from "../server/store.js";
+import { account } from "../server/accounts.js";
+import { commerce, owns, cost } from "../server/commerce.js";
+const str = (v, n = 200, optional = false) => {
+  ensure(
+    typeof v === "string" && v.length <= n && (optional || v.trim()),
+    "Check the length of your fields.",
+  );
+  return v.trim();
+};
+const url = (v) => {
+  if (!v) return "";
+  ensure(
+    typeof v === "string" && /^https:\/\//i.test(v) && v.length < 2048,
+    "Enter a secure HTTPS link.",
+  );
+  return v;
+};
+const levels = ["UG", "PG", "UGC_NET"];
+async function save(db, user, b) {
+  const { kind, data: d } = b;
+  ensure(["courses", "quizzes", "pyqs", "lectures"].includes(kind) && d);
+  const collection = db.collection(kind);
+  const doc = { title: str(d.title), updatedAt: new Date() };
+  if (kind === "courses" || kind === "quizzes") {
+    ensure(
+      Number.isFinite(d.price) &&
+        d.price >= 0 &&
+        d.price <= 500000 &&
+        (d.price === 0 || d.price >= 1),
+      "Invalid price.",
+    );
+    doc.price = d.price;
+    doc.isPublished = d.isPublished === true;
+  }
+  if (kind === "courses") {
+    ensure(levels.includes(d.level));
+    Object.assign(doc, {
+      description: str(d.description, 5000),
+      level: d.level,
+      subject: str(d.subject),
+      thumbnail: url(d.thumbnail),
+    });
+  }
+  if (kind === "quizzes") {
+    ensure(
+      [...levels, "General"].includes(d.category) &&
+        Number.isInteger(d.duration) &&
+        d.duration > 0 &&
+        d.duration <= 360,
+      "Check category and duration.",
+    );
+    ensure(
+      Array.isArray(d.questions) &&
+        d.questions.length > 0 &&
+        d.questions.length <= 150,
+      "Use between 1 and 150 questions.",
+    );
+    Object.assign(doc, {
+      category: d.category,
+      duration: d.duration,
+      isPaid: d.price > 0,
+      questions: d.questions.map((q) => {
+        ensure(
+          Array.isArray(q.options) &&
+            q.options.length === 4 &&
+            Number.isInteger(q.correct) &&
+            q.correct >= 0 &&
+            q.correct < 4,
+          "Check every answer.",
+        );
+        const options = q.options.map((v) => str(v, 1000));
+        ensure(new Set(options).size === 4, "Answers must be distinct.");
+        return {
+          _id: new ObjectId(),
+          questionText: str(q.question, 3000),
+          options,
+          correctOption: q.correct,
+          explanation: str(q.why || "", 3000, true),
+        };
+      }),
+    });
+  }
+  if (kind === "lectures" || (kind === "quizzes" && d.courseId)) {
+    doc.courseId = id(d.courseId);
+    ensure(
+      await db.collection("courses").findOne({ _id: doc.courseId }),
+      "Choose a course.",
+    );
+  } else if (kind === "quizzes") doc.courseId = null;
+  if (kind === "lectures") {
+    ensure(["video", "live"].includes(d.type));
+    Object.assign(doc, {
+      type: d.type,
+      videoUrl: url(d.videoUrl),
+      meetUrl: url(d.meetUrl),
+      notesUrl: url(d.notesUrl),
+      description: str(d.description || "", 5000, true),
+      order: Number(d.order) || 0,
+      isFree: !!d.isFree,
+    });
+    ensure(
+      doc.videoUrl || doc.meetUrl || doc.notesUrl,
+      "Add at least one lecture link.",
+    );
+  }
+  if (kind === "pyqs") {
+    ensure(
+      levels.includes(d.category) &&
+        Number.isInteger(d.year) &&
+        d.year >= 1900 &&
+        d.year <= 2100,
+      "Check category and year.",
+    );
+    Object.assign(doc, {
+      category: d.category,
+      year: d.year,
+      description: str(d.description || "", 5000, true),
+    });
+    if (d.pdf) {
+      ensure(
+        typeof d.pdf === "string" && d.pdf.length <= 4000000,
+        "PDF must be 3 MB or smaller.",
+      );
+      const bytes = Buffer.from(d.pdf, "base64");
+      ensure(
+        bytes.subarray(0, 5).toString() === "%PDF-",
+        "Select a valid PDF.",
+      );
+      const file = await db
+        .collection("avPapers")
+        .insertOne({ bytes, createdAt: new Date() });
+      doc.fileUrl = "/api/portal?paper=" + file.insertedId;
+    } else if (
+      !b.id ||
+      !/^\/api\/portal\?paper=[a-f0-9]{24}$/.test(d.fileUrl)
+    ) {
+      doc.fileUrl = url(d.fileUrl);
+      ensure(doc.fileUrl, "Enter a PDF link or upload a file.");
+    }
+  }
+  if (b.id) {
+    const result = await collection.updateOne({ _id: id(b.id) }, { $set: doc });
+    ensure(result.matchedCount, "Record unavailable.", 404);
+    return { id: b.id };
+  }
+  const r = await collection.insertOne({
+    ...doc,
+    createdBy: user._id,
+    createdAt: new Date(),
+  });
+  return { id: r.insertedId };
+}
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    if (req.method === "GET") {
+      const paper = new URL(req.url, "https://local.invalid").searchParams.get(
+        "paper",
+      );
+      if (paper) {
+        const file = await (
+          await database()
+        )
+          .collection("avPapers")
+          .findOne({ _id: id(paper) });
+        ensure(file, "Paper unavailable.", 404);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+          "Content-Disposition",
+          'attachment; filename="paper.pdf"',
+        );
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        return res.end(Buffer.from(file.bytes.buffer));
+      }
+      return res.json({
+        configured: !!process.env.MONGODB_URI,
+        user: await current(req),
+        google: process.env.GOOGLE_CLIENT_ID || "",
+        checkout: !!(process.env.KEY_ID && process.env.KEY_SECRET),
+        reset: !!(
+          process.env.SMTP_USER &&
+          process.env.SMTP_HOST &&
+          process.env.SMTP_PASSWORD
+        ),
+      });
+    }
+    ensure(
+      req.method === "POST" &&
+        req.headers["content-type"]?.startsWith("application/json") &&
+        (!req.headers.origin ||
+          new URL(req.headers.origin).host === req.headers.host),
+      "Request denied.",
+      403,
+    );
+    const db = await database(),
+      b = req.body || {},
+      a = b.action;
+    if (["login", "signup", "logout", "forgot", "reset", "google"].includes(a))
+      return res.json(await account(db, req, res, b));
+    const user = await current(req),
+      isStaff = staff(user);
+    if (a === "catalog") {
+      const [courses, quizzes, pyqs] = await Promise.all(
+        ["courses", "quizzes", "pyqs"].map((kind) =>
+          db
+            .collection(kind)
+            .find(kind === "pyqs" ? {} : { isPublished: true }, {
+              projection: { questions: 0 },
+            })
+            .sort(kind === "pyqs" ? { year: -1 } : { createdAt: -1 })
+            .toArray(),
+        ),
+      );
+      return res.json({ courses, quizzes, pyqs });
+    }
+    if (a === "open") {
+      const kind = b.kind;
+      ensure(["courses", "quizzes"].includes(kind));
+      const item = await db
+        .collection(kind)
+        .findOne({ _id: id(b.id), ...(isStaff ? {} : { isPublished: true }) });
+      ensure(item, "No longer available.", 404);
+      const allowed =
+        isStaff || owns(user, kind, item) || cost(kind, item) === 0;
+      if (kind === "courses")
+        return res.json({
+          lectures: await db
+            .collection("lectures")
+            .find({ courseId: item._id, ...(allowed ? {} : { isFree: true }) })
+            .sort({ order: 1 })
+            .toArray(),
+        });
+      ensure(allowed, "Purchase required.", 403);
+      return res.json({
+        title: item.title,
+        questions: item.questions.map((q) => ({
+          question: q.questionText,
+          options: q.options,
+          correct: q.correctOption,
+          why: q.explanation || "",
+        })),
+      });
+    }
+    ensure(user, "Sign in first.", 401);
+    if (["order", "verify", "reconcile"].includes(a))
+      return res.json(await commerce(db, user, req, b));
+    if (a === "receipts")
+      return res.json({
+        payments: await db
+          .collection("payments")
+          .find(
+            { userId: { $in: [user._id, String(user._id)] } },
+            { projection: { signature: 0 } },
+          )
+          .sort({ createdAt: -1 })
+          .toArray(),
+        pending: await db
+          .collection("avOrders")
+          .find({ userId: user._id, paid: false })
+          .sort({ createdAt: -1 })
+          .limit(30)
+          .toArray(),
+      });
+    ensure(isStaff, "Staff access required.", 403);
+    if (a === "admin") {
+      const kinds = [
+        "courses",
+        "lectures",
+        "pyqs",
+        "quizzes",
+        ...(user.role === "admin" ? ["users", "payments"] : []),
+      ];
+      return res.json(
+        Object.fromEntries(
+          await Promise.all(
+            kinds.map(async (k) => [
+              k,
+              await db
+                .collection(k)
+                .find(
+                  {},
+                  {
+                    projection:
+                      k === "users"
+                        ? { name: 1, email: 1, role: 1, createdAt: 1 }
+                        : k === "payments"
+                          ? { signature: 0 }
+                          : { questions: 0 },
+                  },
+                )
+                .sort({ createdAt: -1 })
+                .limit(500)
+                .toArray(),
+            ]),
+          ),
+        ),
+      );
+    }
+    if (a === "save") return res.json(await save(db, user, b));
+    if (a === "visibility") {
+      ensure(["courses", "quizzes"].includes(b.kind));
+      await db
+        .collection(b.kind)
+        .updateOne(
+          { _id: id(b.id) },
+          { $set: { isPublished: b.publish === true, updatedAt: new Date() } },
+        );
+      return res.json({});
+    }
+    if (a === "remove") {
+      ensure(
+        user.role === "admin" && ["lectures", "pyqs"].includes(b.kind),
+        "Admin required.",
+        403,
+      );
+      await db.collection(b.kind).deleteOne({ _id: id(b.id) });
+      return res.json({});
+    }
+    ensure(false);
+  } catch (e) {
+    return res
+      .status(e.publicMessage ? e.statusCode : e.code === 11000 ? 409 : 503)
+      .json({
+        error:
+          e.publicMessage ||
+          (e.code === 11000
+            ? "Account or record already exists."
+            : "Service unavailable. Check database or provider settings."),
+      });
+  }
+}

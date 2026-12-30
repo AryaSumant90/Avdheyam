@@ -1,0 +1,191 @@
+.authPage {
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 1rem auto;
+  background: white;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.authArt {
+  background:
+    linear-gradient(#fff5dd 0%, transparent 50%),
+    url(/hero.webp) center/cover;
+  padding: 46px 28px;
+}
+.authArt h2 {
+  font: 500 32px "Noto Serif Devanagari";
+  margin-top: 24px;
+}
+.authForm {
+  padding: 44px;
+}
+.authForm .primary {
+  width: 100%;
+  margin: 6px 0 20px;
+}
+.authForm .link {
+  margin: 12px 0;
+}
+.notice,
+[role="alert"] {
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.notice {
+  background: #fff3de;
+  color: #81450f;
+  margin: 18px 0;
+}
+.library {
+  margin-bottom: 44px;
+}
+.library article {
+  overflow-wrap: anywhere;
+}
+.thumb {
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+  margin-bottom: 15px;
+  border-radius: 8px;
+}
+.tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 15px 0 24px;
+}
+.tabs button {
+  padding: 10px 15px;
+  background: #f8efdf;
+  border-radius: 32px;
+  font-size: 14px;
+}
+.tabs .active {
+  color: white;
+  background: var(--navy);
+}
+.record {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  flex-wrap: wrap;
+}
+.record p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.record:last-child {
+  border: 0;
+}
+.gridFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.publishing {
+  margin-top: 28px;
+  background: #fff7e9;
+}
+.publishing p {
+  color: #105642;
+}
+.between.filters button {
+  white-space: nowrap;
+}
+@media (min-width: 801px) {
+  header nav {
+    gap: clamp(12px, 2vw, 32px);
+    margin: 0;
+  }
+}
+@media (max-width: 1100px) and (min-width: 801px) {
+  header nav button {
+    font-size: 13px;
+  }
+  header .wrap {
+    width: 96%;
+  }
+  header .brand img {
+    width: 44px;
+  }
+  header .brand span {
+    font-size: 19px;
+  }
+  header .tools i,
+  header .tools > button:first-child {
+    display: none;
+  }
+  header nav {
+    gap: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .authPage {
+    display: block;
+  }
+  .authArt,
+  .authForm {
+    padding: 24px;
+  }
+  .authArt h2 {
+    font-size: 24px;
+  }
+  .adminTitle {
+    align-items: start;
+    flex-direction: column;
+    margin-bottom: 24px;
+  }
+  .record .secondary {
+    min-height: 38px;
+  }
+  .tabs button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .tools .loginBtn {
+    font-size: 13px;
+    padding: 0 9px;
+    min-height: 36px;
+  }
+}
+main h2,
+main h3,
+.record > div,
+.item,
+.answer,
+.panel p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 440px) {
+  .tools button.loginBtn {
+    font-size: 12px;
+    min-height: 34px;
+    padding: 0 8px;
+  }
+  .tools i {
+    display: none;
+  }
+  .brand.row {
+    gap: 5px;
+  }
+  .brand img {
+    width: 42px;
+  }
+  .brand span {
+    font-size: 19px;
+  }
+  .record .row {
+    flex-wrap: wrap;
+  }
+  .tools {
+    gap: 7px;
+  }
+  .dock .row {
+    padding-right: 45px;
+  }
+}

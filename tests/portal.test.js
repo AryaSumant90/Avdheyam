@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
+import { MongoClient } from "mongodb";
+import handler from "../api/portal.js";
+import { bank, courses } from "../src/content.js";
+test(
+  "Staff publishing and checkout on a temporary localhost database",
+  { skip: !process.env.LOCAL_TEST_PORT },
+  async (t) => {
+    const port = Number(process.env.LOCAL_TEST_PORT);
+    const uri =
+      "mongodb://127.0.0.1:" +
+      port +
+      "/avtest_" +
+      randomBytes(8).toString("hex");
+    process.env.MONGODB_URI = uri;
+    process.env.KEY_ID = "local-test";
+    process.env.KEY_SECRET = "local-fixture";
+    const client = await new MongoClient(uri).connect();
+    const db = client.db();
+    t.after(async () => {
+      await db.dropDatabase();
+      await client.close();
+      const { disconnect } = await import("../server/store.js");
+      await disconnect();
+    });
+    const call = async (cookie, action, args = {}, expected = 200) => {
+      let status = 200;
+      const headers = {};
+      const result = await handler(
+        {
+          headers: { cookie, "content-type": "application/json" },
+          method: "POST",
+          body: { action, ...args },
+        },
+        {
+          setHeader(k, v) {
+            headers[k] = v;
+          },
+          status(v) {
+            status = v;
+            return this;
+          },
+          json(x) {
+            return JSON.parse(JSON.stringify(x));
+          },
+        },
+      );
+      assert.equal(status, expected, JSON.stringify(result));
+      return { ...result, cookie: headers["Set-Cookie"]?.split(";")[0] };
+    };
+    const user = {
+      name: "Student",
+      email: "student@example.invalid",
+      password: "local-test-123",
+    };
+    const admin = {
+      ...user,
+      name: "Faculty",
+      email: "faculty@example.invalid",
+    };
+    const student = (await call("", "signup", { ...user, role: "admin" }))
+      .cookie;
+    await call(student, "admin", {}, 403);
+    await call("", "signup", admin);
+    await db
+      .collection("users")
+      .updateOne({ email: admin.email }, { $set: { role: "admin" } });
+    const teacher = (await call("", "login", admin)).cookie;
+    const kind = "quizzes",
+      data = {
+        title: "Practice",
+        category: "UG",
+        duration: 10,
+        questions: bank(courses[0].lessons, 5),
+        price: 125,
+        isPublished: false,
+      };
+    await call(student, "save", { kind, data }, 403);
+    const { id } = await call(teacher, "save", { kind, data });
+    assert.equal((await call("", "catalog")).quizzes.length, 0);
+    await call(teacher, "visibility", { kind, id, publish: true });
+    assert.equal((await call("", "catalog")).quizzes[0].questions, undefined);
+    await call(student, "open", { kind, id }, 403);
+    const order = "order_Local01",
+      pid = "pay_Local01";
+    let capture = false;
+    t.mock.method(globalThis, "fetch", async (url, opts) => ({
+      ok: true,
+      json: async () =>
+        opts.body
+          ? { ...JSON.parse(opts.body), id: order }
+          : {
+              id: pid,
+              order_id: order,
+              currency: "INR",
+              amount: 12500,
+              status: capture ? "captured" : "authorized",
+            },
+    }));
+    const checkout = await call(student, "order", { id, kind, amount: 1 });
+    assert.equal(checkout.amount, 12500);
+    const result = {
+      razorpay_order_id: order,
+      razorpay_payment_id: pid,
+      razorpay_signature: createHmac("sha256", process.env.KEY_SECRET)
+        .update(order + "|" + pid)
+        .digest("hex"),
+    };
+    await call(teacher, "verify", result, 404);
+    await call(student, "verify", { ...result, razorpay_signature: "00" }, 403);
+    await call(student, "verify", result, 409);
+    capture = true;
+    await call(student, "verify", result);
+    await call(student, "verify", result);
+    assert.equal((await call(student, "receipts")).payments.length, 1);
+    assert.equal(
+      (await call(student, "open", { id, kind })).questions.length,
+      5,
+    );
+    const course = await call(teacher, "save", {
+      kind: "courses",
+      data: {
+        title: "Grammar",
+        level: "UG",
+        description: "Introduction",
+        subject: "Language",
+        isPublished: true,
+        price: 100,
+      },
+    });
+    await call(teacher, "save", {
+      kind: "lectures",
+      data: {
+        title: "Lesson",
+        courseId: course.id,
+        type: "video",
+        videoUrl: "https://example.org/video",
+      },
+    });
+    const lessons = () =>
+      call(student, "open", { id: course.id, kind: "courses" });
+    assert.equal((await lessons()).lectures.length, 0);
+    await db
+      .collection("users")
+      .updateOne(
+        { email: user.email },
+        { $addToSet: { enrolledCourses: course.id.toString() } },
+      );
+    assert.equal((await lessons()).lectures.length, 1);
+    await call(teacher, "logout");
+    await call(teacher, "admin", {}, 401);
+  },
+);

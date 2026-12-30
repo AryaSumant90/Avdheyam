@@ -1,0 +1,935 @@
+import React, { useState as state, useEffect as effect, useRef } from "react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  BookOpen,
+  GraduationCap,
+  ShieldCheck,
+  Sparkles,
+  Download,
+  FileText,
+  LogOut,
+  UserRound,
+} from "lucide-react";
+import "./portal.css";
+export const roles = (u) => ["admin", "teacher"].includes(u?.role);
+const old = "https://avdheyam-sanskrit-mastry.vercel.app";
+const safe = (url) =>
+  /^https:\/\//i.test(url)
+    ? url
+    : /^\/api\/portal\?paper=[a-f\d]{24}$/.test(url)
+      ? url
+      : /^\/uploads\//.test(url)
+        ? old + url
+        : "";
+export const routes = {
+  Login: "/login",
+  Signup: "/signup",
+  Admin: "/admin",
+  PYQs: "/pyq",
+  Quizzes: "/quizzes",
+  Account: "/dashboard",
+  Courses: "/courses",
+};
+export const initial = () =>
+  location.hash.startsWith("#reset=")
+    ? "Reset"
+    : location.pathname.startsWith("/admin")
+      ? "Admin"
+      : Object.keys(routes).find((p) => routes[p] === location.pathname) ||
+        "Home";
+export async function request(action, payload = {}) {
+  const r = await fetch(
+    "/api/portal",
+    action
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, ...payload }),
+        }
+      : {},
+  );
+  const d = await r
+    .json()
+    .catch(() => ({ error: "Unable to complete request. Please retry." }));
+  if (d.error || !r.ok) throw Error(d.error || "Service unavailable.");
+  return d;
+}
+const scripts = {};
+function script(url) {
+  if (!scripts[url])
+    scripts[url] = new Promise((yes, no) => {
+      const el = document.createElement("script");
+      el.src = url;
+      el.onload = yes;
+      el.onerror = () => {
+        delete scripts[url];
+        no(Error("Unable to load provider. Try again."));
+      };
+      document.head.append(el);
+    });
+  return scripts[url];
+}
+const levels = ["UG", "PG", "UGC_NET"];
+const titles = {
+  courses: "Courses",
+  quizzes: "Quizzes",
+  pyqs: "PYQs",
+  lectures: "Lectures",
+  users: "Students & staff",
+  payments: "Payments",
+};
+const date = (v) => new Date(v).toLocaleDateString("en-IN");
+function Empty() {
+  return <p>Nothing here yet.</p>;
+}
+function Notice() {
+  return (
+    <div className="notice">
+      The online library is waiting for its database connection. Free lessons
+      and practice quizzes are available. <a href={old}>Original portal ↗</a>
+    </div>
+  );
+}
+function ErrorBox({ msg }) {
+  return msg ? <p role="alert">{msg}</p> : null;
+}
+export function Account({ session, goto, page, refresh }) {
+  const u = session.user,
+    [error, say] = state(""),
+    [busy, wait] = state(false),
+    [receipts, set] = state(null),
+    google = useRef();
+  const login = page === "Login" || page === "Admin" || page === "Account",
+    signup = page === "Signup",
+    forgot = page === "Forgot",
+    reset = page === "Reset";
+  async function submit(action, data) {
+    wait(true);
+    say("");
+    try {
+      await request(action, data);
+      if (action === "forgot") {
+        say("If this email is registered, a reset link has been sent.");
+        return;
+      }
+      if (action === "reset") {
+        goto("Login");
+        say("Password updated. Sign in again.");
+        return;
+      }
+      const s = await refresh();
+      if (action === "logout") {
+        location.replace("/");
+        return;
+      }
+      goto(roles(s.user) ? "Admin" : "Account");
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  effect(() => {
+    say("");
+    if (u) {
+      request("receipts")
+        .then(set)
+        .catch((e) => say(e.message));
+      return;
+    }
+    if (!session.google || !google.current) return;
+    let off = false;
+    script("https://accounts.google.com/gsi/client")
+      .then(() => {
+        if (off || !google.current) return;
+        window.google.accounts.id.initialize({
+          client_id: session.google,
+          callback: (r) => submit("google", { credential: r.credential }),
+        });
+        window.google.accounts.id.renderButton(google.current, {
+          size: "large",
+          theme: "outline",
+        });
+      })
+      .catch((e) => say(e.message));
+    return () => {
+      off = true;
+    };
+  }, [page, session.google, u?._id]);
+  if (u)
+    return (
+      <div className="narrow">
+        <div className="eyebrow">{u.role} ACCOUNT</div>
+        <h2>{u.name}</h2>
+        <p>{u.email}</p>
+        <div className="row actions">
+          {roles(u) && (
+            <button className="primary" onClick={() => goto("Admin")}>
+              <ShieldCheck />
+              Admin panel
+            </button>
+          )}
+          <button className="secondary" onClick={() => goto("Courses")}>
+            My courses
+          </button>
+          <button className="secondary" onClick={() => goto("Quizzes")}>
+            Quizzes
+          </button>
+          <button
+            className="link"
+            disabled={busy}
+            onClick={() => submit("logout")}
+          >
+            <LogOut />
+            Log out
+          </button>
+        </div>
+        <h3>Purchases</h3>
+        <ErrorBox msg={error} />
+        {receipts && !(receipts.payments.length + receipts.pending.length) && (
+          <Empty />
+        )}
+        {receipts?.pending.map((o) => (
+          <div key={o._id} className="item between">
+            {o.title} · ₹{o.amount / 100}
+            <button
+              className="link"
+              disabled={busy}
+              onClick={async () => {
+                await submit("reconcile", { razorpay_order_id: o._id });
+                request("receipts")
+                  .then(set)
+                  .catch((e) => say(e.message));
+              }}
+            >
+              Check payment
+            </button>
+          </div>
+        ))}
+        {receipts?.payments.map((o) => (
+          <div key={o._id} className="item">
+            {date(o.createdAt)} · ₹{o.amount / 100} · {o.paymentId}
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className="authPage">
+      <div className="authArt">
+        <div className="eyebrow">AVDHEYAM SANSKRIT</div>
+        <h2>विद्या ददाति विनयम्</h2>
+      </div>
+      <div className="authForm">
+        <h2>
+          {signup
+            ? "Create account"
+            : forgot
+              ? "Find your account"
+              : reset
+                ? "Reset password"
+                : "Welcome back"}
+        </h2>
+        {page === "Admin" && <p>Sign in with an admin or teacher account.</p>}
+        {session.configured === false && <Notice />}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(
+              signup ? "signup" : forgot ? "forgot" : reset ? "reset" : "login",
+              {
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+                token: location.hash.slice(7),
+              },
+            );
+          }}
+        >
+          {signup && (
+            <label>
+              Full name
+              <input name="name" autoComplete="name" required maxLength={60} />
+            </label>
+          )}
+          {!reset && (
+            <label>
+              Email address
+              <input type="email" name="email" autoComplete="email" required />
+            </label>
+          )}
+          {!forgot && (
+            <label>
+              Password
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={login ? 1 : 8}
+                autoComplete={login ? "current-password" : "new-password"}
+                placeholder={login ? "Your password" : "At least 8 characters"}
+              />
+            </label>
+          )}
+          <ErrorBox msg={error} />
+          <button className="primary" disabled={busy || !session.configured}>
+            {busy
+              ? "Please wait…"
+              : signup
+                ? "Sign up"
+                : forgot
+                  ? "Send reset link"
+                  : reset
+                    ? "Update password"
+                    : "Log in"}
+            <ArrowRight />
+          </button>
+        </form>
+        {login && session.reset && (
+          <button className="link" onClick={() => goto("Forgot")}>
+            Forgot password?
+          </button>
+        )}
+        {(login || signup) && <div ref={google} />}
+        <button
+          className="link"
+          onClick={() => goto(login ? "Signup" : "Login")}
+        >
+          {login ? "New here? Sign up" : "Back to login"}
+        </button>
+      </div>
+    </div>
+  );
+}
+export function Library({ page, session, refresh, goto, start }) {
+  const kind =
+    page === "Courses" ? "courses" : page === "Quizzes" ? "quizzes" : "pyqs";
+  const [data, set] = state(null),
+    [error, say] = state(""),
+    [detail, show] = state(null),
+    [busy, wait] = state(false),
+    [search, find] = state(""),
+    [level, pick] = state("All");
+  const u = session.user;
+  const owned = (o) =>
+    roles(u) ||
+    u?.[kind === "courses" ? "enrolledCourses" : "purchasedQuizzes"]?.includes(
+      o._id,
+    );
+  effect(() => {
+    if (session.configured)
+      request("catalog")
+        .then(set)
+        .catch((e) => say(e.message));
+  }, [session.configured]);
+  async function open(o) {
+    say("");
+    wait(true);
+    try {
+      const result = await request("open", { kind, id: o._id });
+      if (kind === "quizzes") {
+        if (!result.questions.length) throw Error("No questions available.");
+        start(result);
+      } else show({ ...o, ...result });
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function buy(o) {
+    if (!u) return goto("Login");
+    wait(true);
+    say("");
+    try {
+      const order = await request("order", { kind, id: o._id });
+      if (order.free) {
+        await refresh();
+        return;
+      }
+      await script("https://checkout.razorpay.com/v1/checkout.js");
+      const checkout = new window.Razorpay({
+        ...order,
+        name: "Avdheyam Sanskrit",
+        description: o.title,
+        prefill: { name: u.name, email: u.email },
+        theme: { color: "#102e50" },
+        handler: async (r) => {
+          try {
+            await request("verify", r);
+            await refresh();
+            await open(o);
+          } catch (e) {
+            say(e.message + " Check Purchases in your account.");
+          }
+        },
+        modal: { ondismiss: () => wait(false) },
+      });
+      checkout.open();
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  const list = (data?.[kind] || [])
+    .filter(
+      (o) =>
+        (level === "All" ||
+          level === (o.level || o.category) ||
+          (level === "Mine" && owned(o))) &&
+        [o.title, o.subject, o.description, o.year]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    )
+    .sort((a, b) => Number(!!owned(b)) - Number(!!owned(a)));
+  const price = (o) =>
+    kind === "quizzes" && o.isPaid === false ? 0 : o.price || 0;
+  function action(o) {
+    if (kind === "pyqs")
+      return safe(o.fileUrl) ? (
+        <a
+          className="link"
+          target="_blank"
+          rel="noreferrer"
+          href={safe(o.fileUrl)}
+        >
+          <Download />
+          Open paper
+        </a>
+      ) : (
+        <p>File unavailable</p>
+      );
+    const locked = price(o) > 0 && !owned(o);
+    return (
+      <div className="row actions">
+        {kind === "courses" && !detail && (
+          <button className="link" onClick={() => open(o)}>
+            View lessons
+          </button>
+        )}
+        {kind === "quizzes" && !locked && (
+          <button className="primary" disabled={busy} onClick={() => open(o)}>
+            Take quiz <ArrowRight />
+          </button>
+        )}
+        {!owned(o) && (locked || kind === "courses") && (
+          <button
+            className="secondary"
+            disabled={busy || (locked && !session.checkout)}
+            onClick={() => buy(o)}
+          >
+            {locked
+              ? session.checkout
+                ? "Buy ₹" + price(o)
+                : "Checkout pending"
+              : "Enroll free"}
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (page === "Courses" && !data?.courses.length && !error) return null;
+  return (
+    <section className="library">
+      <div className="eyebrow">
+        {page === "PYQs" ? "EXAM PREPARATION" : "STUDENT LIBRARY"}
+      </div>
+      <h2>
+        {page === "Courses"
+          ? "Online Courses"
+          : page === "PYQs"
+            ? "Previous Year Papers"
+            : "Published Quizzes"}
+      </h2>
+      {session.configured === false && <Notice />}
+      <ErrorBox msg={error} />
+      {detail ? (
+        <div className="panel">
+          <button className="link" onClick={() => show(null)}>
+            <ArrowLeft />
+            All courses
+          </button>
+          <h3>{detail.title}</h3>
+          <p>{detail.description}</p>
+          {action(detail)}
+          {!detail.lectures.length && (
+            <p>
+              {price(detail) && !owned(detail)
+                ? "Enroll to see the lectures."
+                : "Lectures will appear here when added."}
+            </p>
+          )}
+          {detail.lectures.map((l) => (
+            <div key={l._id} className="item">
+              <b>{l.title}</b>
+              <p>{l.description}</p>
+              <div className="row actions">
+                {[
+                  ["Watch video", l.videoUrl],
+                  ["Join live", l.meetUrl],
+                  ["Notes", l.notesUrl],
+                ].map(([k, v]) =>
+                  safe(v) ? (
+                    <a
+                      className="link"
+                      key={k}
+                      href={safe(v)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {k} ↗
+                    </a>
+                  ) : null,
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        data && (
+          <>
+            <div className="filters row">
+              <input
+                aria-label="Search library"
+                placeholder="Search by title, subject or year"
+                value={search}
+                onChange={(e) => find(e.target.value)}
+              />
+              <select
+                aria-label="Category"
+                value={level}
+                onChange={(e) => pick(e.target.value)}
+              >
+                {[
+                  "All",
+                  ...levels,
+                  ...(kind === "quizzes" ? ["General"] : []),
+                  ...(u && kind !== "pyqs" ? ["Mine"] : []),
+                ].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </div>
+            {!list.length && <Empty />}
+            <div className="grid">
+              {list.map((o) => (
+                <article key={o._id} className="pad">
+                  {kind === "courses" && safe(o.thumbnail) && (
+                    <img className="thumb" src={safe(o.thumbnail)} alt="" />
+                  )}
+                  <div className="eyebrow">
+                    {o.level || o.category} ·{" "}
+                    {o.year ||
+                      (owned(o)
+                        ? "Unlocked"
+                        : price(o)
+                          ? "₹" + price(o)
+                          : "Free")}
+                  </div>
+                  <h3>{o.title}</h3>
+                  <p>
+                    {o.description ||
+                      (o.duration && o.duration + " min suggested")}
+                  </p>
+                  {action(o)}
+                </article>
+              ))}
+            </div>
+          </>
+        )
+      )}
+      {page === "Quizzes" && (
+        <button className="link actions" onClick={() => goto("Quiz Studio")}>
+          <Sparkles />
+          Create a practice quiz
+        </button>
+      )}
+    </section>
+  );
+}
+function Fields({ kind, d, set, courses = [] }) {
+  function input(label, k, type = "text", required = false) {
+    const bind = {
+      value: d[k] ?? "",
+      required,
+      onChange: (e) =>
+        set({
+          ...d,
+          [k]: type === "number" ? Number(e.target.value) : e.target.value,
+        }),
+    };
+    return (
+      <label>
+        {label}
+        {Array.isArray(type) ? (
+          <select {...bind}>
+            {type.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        ) : type === "textarea" ? (
+          <textarea {...bind} />
+        ) : (
+          <input
+            {...bind}
+            type={type}
+            min={type === "number" ? 0 : undefined}
+            step={k === "price" ? "0.01" : undefined}
+          />
+        )}
+      </label>
+    );
+  }
+  const q = kind === "quizzes",
+    c = kind === "courses",
+    l = kind === "lectures",
+    p = kind === "pyqs";
+  return (
+    <>
+      {!q && input("Title", "title", "text", true)}
+      {!q && input("Description", "description", "textarea", c)}
+      {(q || l) && (
+        <label>
+          Course
+          <select
+            required={l}
+            value={d.courseId || ""}
+            onChange={(e) => set({ ...d, courseId: e.target.value })}
+          >
+            <option value="">{l ? "Choose course" : "Standalone quiz"}</option>
+            {courses.map((o) => (
+              <option key={o._id} value={o._id}>
+                {o.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="gridFields">
+        {c && input("Level", "level", levels)}
+        {(p || q) &&
+          input("Category", "category", q ? [...levels, "General"] : levels)}
+        {q && input("Duration (min)", "duration", "number", true)}
+        {(c || q) && input("Price (₹, 0 for free)", "price", "number", true)}
+        {c && input("Subject", "subject", "text", true)}
+        {p && input("Year", "year", "number", true)}
+        {l && input("Type", "type", ["video", "live"])}
+        {l && input("Order", "order", "number")}
+      </div>
+      {c && input("Thumbnail link", "thumbnail", "url")}
+      {l && (
+        <>
+          {input("Video link", "videoUrl", "url")}
+          {input("Meeting link", "meetUrl", "url")}
+          {input("Notes link", "notesUrl", "url")}
+          <label>
+            <input
+              type="checkbox"
+              checked={!!d.isFree}
+              onChange={(e) => set({ ...d, isFree: e.target.checked })}
+            />{" "}
+            Free preview
+          </label>
+        </>
+      )}
+      {p && (
+        <>
+          {d.fileUrl?.startsWith("/api/") ? (
+            <p>PDF on file. Upload to replace it.</p>
+          ) : (
+            input("PDF link", "fileUrl", "url")
+          )}
+          <label>
+            Or upload PDF · up to 3 MB
+            <input type="file" name="paper" accept="application/pdf" />
+          </label>
+        </>
+      )}
+    </>
+  );
+}
+const defaults = {
+  price: 0,
+  level: "UG",
+  category: "UG",
+  order: 1,
+  type: "video",
+  year: new Date().getFullYear(),
+};
+export function Admin({ session, studio, editor, goto }) {
+  const [data, set] = state(null),
+    [kind, tab] = state("quizzes"),
+    [d, form] = state(null),
+    [msg, say] = state(""),
+    [busy, wait] = state(false),
+    [term, find] = state("");
+  async function run(fn) {
+    say("");
+    wait(true);
+    try {
+      await fn();
+      set(await request("admin"));
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  effect(() => {
+    run(async () => {});
+  }, []);
+  const admin = session.user?.role === "admin";
+  async function save(e) {
+    e.preventDefault();
+    const publish = e.nativeEvent.submitter.value !== "draft",
+      file = e.currentTarget.elements.paper?.files?.[0];
+    run(async () => {
+      const fields = { ...d, isPublished: publish };
+      if (file) {
+        if (file.size > 3000000) throw Error("Use a PDF under 3 MB or a link.");
+        fields.pdf = await new Promise((resolve, reject) => {
+          let f = new FileReader();
+          f.onload = () => resolve(f.result.split(",")[1]);
+          f.onerror = () => reject(Error("Unable to read file"));
+          f.readAsDataURL(file);
+        });
+      }
+      await request("save", { kind, id: d._id, data: fields });
+      form(null);
+    });
+  }
+  function edit(o) {
+    if (kind === "quizzes")
+      return run(async () => {
+        const q = await request("open", { kind, id: o._id });
+        editor({ ...q, record: o });
+      });
+    const row = { ...defaults, ...o };
+    for (const k of ["thumbnail", "fileUrl", "videoUrl", "meetUrl", "notesUrl"])
+      if (row[k]) row[k] = safe(row[k]);
+    form(row);
+  }
+  const items = (data?.[kind] || []).filter((o) =>
+    [o.title, o.name, o.email, o.paymentId, o.category]
+      .join(" ")
+      .toLowerCase()
+      .includes(term.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="between adminTitle">
+        <div>
+          <div className="eyebrow">{session.user.role} WORKSPACE</div>
+          <h2>Admin panel</h2>
+        </div>
+        <button className="primary" onClick={studio}>
+          <Sparkles />
+          Create AI quiz
+        </button>
+      </div>
+      <div className="tabs">
+        {Object.keys(data || {}).map((k) => (
+          <button
+            className={k === kind ? "active" : ""}
+            key={k}
+            onClick={() => {
+              tab(k);
+              form(null);
+              find("");
+              say("");
+            }}
+          >
+            {titles[k]} · {data[k].length}
+          </button>
+        ))}
+      </div>
+      <ErrorBox msg={msg} />
+      {d ? (
+        <form className="panel narrow" onSubmit={save}>
+          <h3>
+            {d._id ? "Edit" : "New"} · {titles[kind]}
+          </h3>
+          <Fields {...{ kind, d, set: form, courses: data?.courses }} />
+          <div className="row actions">
+            <button className="primary" disabled={busy} value="publish">
+              {kind === "courses" ? "Publish course" : "Save"}
+            </button>
+            {kind === "courses" && (
+              <button disabled={busy} className="secondary" value="draft">
+                Save draft
+              </button>
+            )}
+            <button type="button" className="link" onClick={() => form(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        data && (
+          <>
+            <div className="between filters">
+              <input
+                placeholder="Search records"
+                aria-label="Search records"
+                value={term}
+                onChange={(e) => find(e.target.value)}
+              />
+              {!["users", "payments", "quizzes"].includes(kind) && (
+                <button
+                  className="secondary"
+                  onClick={() => form({ ...defaults })}
+                >
+                  + Add
+                </button>
+              )}
+            </div>
+            <div className="panel">
+              {!items.length && <Empty />}
+              {items.map((o) => (
+                <div key={o._id} className="between record">
+                  <div>
+                    <b>{o.title || o.name || o.email}</b>
+                    <p>
+                      {kind === "users"
+                        ? o.email + " · " + o.role
+                        : kind === "payments"
+                          ? "₹" +
+                            o.amount / 100 +
+                            " · " +
+                            o.paymentId +
+                            " · " +
+                            date(o.createdAt)
+                          : kind === "lectures"
+                            ? data.courses.find((c) => c._id === o.courseId)
+                                ?.title
+                            : kind === "pyqs"
+                              ? o.category + " · " + o.year
+                              : (o.isPublished ? "Published" : "Draft") +
+                                " · ₹" +
+                                (o.price || 0)}
+                    </p>
+                  </div>
+                  {!["users", "payments"].includes(kind) && (
+                    <div className="row">
+                      <button
+                        className="link"
+                        disabled={busy}
+                        onClick={() => edit(o)}
+                      >
+                        Edit
+                      </button>
+                      {["courses", "quizzes"].includes(kind) ? (
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            run(() =>
+                              request("visibility", {
+                                kind,
+                                id: o._id,
+                                publish: !o.isPublished,
+                              }),
+                            )
+                          }
+                        >
+                          {o.isPublished ? "Unpublish" : "Publish"}
+                        </button>
+                      ) : (
+                        admin && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              confirm("Remove " + o.title + "?") &&
+                              run(() => request("remove", { kind, id: o._id }))
+                            }
+                          >
+                            Remove
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )
+      )}
+    </>
+  );
+}
+export function Publish({ draft, ok, goto }) {
+  const [d, set] = state({
+      category: "General",
+      price: 0,
+      duration: 15,
+      ...draft.record,
+    }),
+    [busy, wait] = state(false),
+    [msg, say] = state(""),
+    [courses, list] = state([]);
+  effect(() => {
+    request("admin")
+      .then((x) => list(x.courses))
+      .catch((e) => say(e.message));
+  }, []);
+  async function save(publish) {
+    wait(true);
+    say("");
+    try {
+      const result = await request("save", {
+        kind: "quizzes",
+        id: d._id,
+        data: {
+          ...d,
+          title: draft.title,
+          questions: draft.questions,
+          isPublished: publish,
+        },
+      });
+      set({ ...d, _id: result.id, isPublished: publish });
+      say(
+        publish
+          ? "Published. Students can now open this quiz."
+          : "Draft saved in Admin.",
+      );
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="panel publishing">
+      <div className="eyebrow">STAFF ONLY</div>
+      <h3>Publish to student library</h3>
+      <Fields {...{ kind: "quizzes", d, set, courses }} />
+      <div className="row actions">
+        <button
+          className="primary"
+          disabled={!ok || busy}
+          onClick={() => save(true)}
+        >
+          {d.isPublished ? "Update live quiz" : "Publish quiz"}
+          <ArrowRight />
+        </button>
+        <button
+          disabled={!ok || busy}
+          className="secondary"
+          onClick={() => save(false)}
+        >
+          {d.isPublished ? "Move to draft" : "Save draft"}
+        </button>
+        <button className="link" onClick={() => goto("Admin")}>
+          Admin panel
+        </button>
+      </div>
+      <p role="status">{msg}</p>
+      {d.isPublished && (
+        <button className="link" onClick={() => goto("Quizzes")}>
+          View published quizzes →
+        </button>
+      )}
+    </div>
+  );
+}

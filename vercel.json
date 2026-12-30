@@ -1,1 +1,16 @@
-{"functions":{"api/agent.js":{"maxDuration":60}}}
+{
+  "functions": {
+    "api/agent.js": { "maxDuration": 60 },
+    "api/portal.js": { "maxDuration": 30 }
+  },
+  "rewrites": [
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/signup", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/:path*", "destination": "/index.html" },
+    { "source": "/pyq", "destination": "/index.html" },
+    { "source": "/quizzes", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/courses", "destination": "/index.html" }
+  ]
+}

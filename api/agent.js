@@ -1,3 +1,4 @@
+import { current, staff } from "../server/store.js";
 const limits = new Map();
 const valid = (q) =>
   q &&
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
     code,
     mode,
   } = req.body || {};
-  if (env.STUDIO_CODE && code !== env.STUDIO_CODE)
+  if (env.STUDIO_CODE && code !== env.STUDIO_CODE && !staff(await current(req)))
     return fail(403, "Enter the correct studio access code.");
   if (
     typeof topic !== "string" ||

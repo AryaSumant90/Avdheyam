@@ -1,3 +1,13 @@
+import {
+  Account,
+  Library,
+  Admin,
+  Publish,
+  request,
+  roles,
+  routes,
+  initial,
+} from "./Portal";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -39,9 +49,9 @@ const fresh = {
   history: [],
   days: [],
 };
-const read = () => {
+const read = (key) => {
   try {
-    return JSON.parse(localStorage.avdheyam2) || fresh;
+    return JSON.parse(localStorage.getItem(key)) || fresh;
   } catch {
     return fresh;
   }
@@ -64,8 +74,27 @@ async function agent(data) {
   return d;
 }
 function App() {
-  const [db, set] = state(read),
-    [page, go] = state("Home"),
+  const [session, sessionSet] = state({}),
+    [profile, keySet] = state("");
+  async function refresh() {
+    const info = await request();
+    sessionSet(info);
+    const key = info.user ? "avdheyam2-" + info.user._id : "avdheyam2";
+    if (key !== profile) {
+      set({ ...read(key), ...(info.user ? { name: info.user.name } : {}) });
+      keySet(key);
+    }
+    return info;
+  }
+  effect(() => {
+    refresh().catch(() => warn("Could not load account. Refresh to retry."));
+    const back = () => go(initial());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  const staff = roles(session.user);
+  const [db, set] = state(() => read("avdheyam2")),
+    [page, go] = state(initial),
     [popup, pop] = state(""),
     [menu, toggle] = state(false),
     [course, select] = state(courses[0]),
@@ -83,13 +112,13 @@ function App() {
   }, []);
   effect(() => {
     try {
-      localStorage.avdheyam2 = JSON.stringify(db);
+      if (profile) localStorage.setItem(profile, JSON.stringify(db));
     } catch {
       warn(
         "Browser storage full or unavailable. Export your quizzes before leaving.",
       );
     }
-  }, [db]);
+  }, [db, profile]);
   effect(() => {
     window.scrollTo(0, 0);
     toggle(false);
@@ -115,6 +144,9 @@ function App() {
     dt.setDate(dt.getDate() - 1);
   }
   const goto = (p) => {
+    const dest = routes[p] || "/";
+    if (location.pathname + location.hash !== dest)
+      history.pushState({}, "", dest);
     go(p);
     toggle(false);
     pop("");
@@ -232,7 +264,15 @@ function App() {
             </span>
           </button>
           <nav className={menu ? "show" : ""}>
-            {pages.map((p) => (
+            {[
+              pages[0],
+              pages[1],
+              "PYQs",
+              "Quizzes",
+              pages[2],
+              pages[3],
+              ...(staff ? ["Admin"] : []),
+            ].map((p) => (
               <button
                 key={p}
                 className={
@@ -253,10 +293,23 @@ function App() {
               <Bookmark />
             </button>
             <i />
-            <button className="row" onClick={() => pop("Profile")}>
-              <strong>{Array.from(db.name)[0].toUpperCase()}</strong>
-              <ChevronDown size={16} />
-            </button>
+            {session.user ? (
+              <button
+                className="row"
+                aria-label="Account"
+                onClick={() => goto("Account")}
+              >
+                <strong>{Array.from(db.name)[0].toUpperCase()}</strong>
+                <ChevronDown size={16} />
+              </button>
+            ) : (
+              <button
+                className="primary loginBtn"
+                onClick={() => goto("Login")}
+              >
+                Log in
+              </button>
+            )}
             <button
               className="mobile"
               aria-label="Menu"
@@ -297,6 +350,17 @@ function App() {
         </section>
       )}
       <main className="wrap">
+        {(["Account", "Signup", "Login", "Forgot", "Reset"].includes(page) ||
+          (page === "Admin" && !staff)) && (
+          <Account {...{ session, page, goto, refresh }} />
+        )}
+        {page === "Admin" && staff && (
+          <Admin {...{ session, goto, editor, studio }} />
+        )}
+        {["Courses", "PYQs", "Quizzes"].includes(page) && (
+          <Library key={page} {...{ session, goto, page, refresh, start }} />
+        )}
+
         {(home || page === "Courses" || page === "Saved") && (
           <>
             <div className="between heading">
@@ -436,10 +500,20 @@ function App() {
           </>
         )}
         {page === "Quiz Studio" && (
-          <Studio {...{ api, editor, start, db, update }} />
+          <Studio
+            {...{
+              api: staff ? { ...api, locked: false } : api,
+              editor,
+              start,
+              db,
+              update,
+            }}
+          />
         )}
         {page === "Editor" && (
-          <Editor {...{ draft, edit, db, update, start, studio }} />
+          <Editor
+            {...{ draft, edit, db, update, start, studio, staff, goto }}
+          />
         )}
         {page === "Test" && (
           <Test
@@ -529,12 +603,15 @@ function App() {
       </main>
       <footer className="wrap between">
         <span>© Avdheyam Sanskrit · Varanasi</span>
+        <button className="link" onClick={() => goto("Admin")}>
+          Admin panel
+        </button>
         <a
           href="https://avdheyam-sanskrit-mastry.vercel.app/"
           target="_blank"
           rel="noreferrer"
         >
-          Original portal · Courses & PYQs ↗
+          Original portal ↗
         </a>
       </footer>
       {page !== "Test" && (
@@ -875,7 +952,7 @@ const blank = () => ({
   correct: 0,
   why: "",
 });
-function Editor({ draft, edit, db, update, start, studio }) {
+function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
   const [saved, notice] = state(false);
   const qs = draft.questions;
   function change(x) {
@@ -965,6 +1042,7 @@ function Editor({ draft, edit, db, update, start, studio }) {
         <Plus />
         Add question
       </button>
+      {staff && <Publish {...{ draft, ok, goto }} />}
       <div className="dock">
         {!ok && (
           <p>Fill in the title, questions and four distinct options each.</p>
