@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import "./info.css";
 
-const tracks = [
+export const tracks = [
   [
     "UG",
     "शास्त्री / बी.ए.",
@@ -25,11 +25,16 @@ const tracks = [
   ],
   [
     "UGC_NET",
-    "यूजीसी नेट",
-    "कोड २५ / ७३",
+    "UGC NET / JRF संस्कृत",
+    "प्रतियोगी परीक्षा",
     "विषयवार नोट्स, पिछले वर्षों के प्रश्नपत्र और अभ्यास परीक्षाओं से तैयारी।",
     [2, 1, 0],
   ],
+  ["TGT", "TGT संस्कृत", "शिक्षक भर्ती", "व्याकरण, साहित्य और विषयगत अभ्यास की तैयारी।", [0, 1, 4]],
+  ["PGT", "PGT संस्कृत", "शिक्षक भर्ती", "उन्नत व्याकरण, मूल ग्रन्थ और साहित्य का अभ्यास।", [0, 1, 2, 4]],
+  ["DSSSB", "DSSSB संस्कृत", "शिक्षक भर्ती", "संस्कृत विषय के प्रश्नपत्रों और अभ्यास परीक्षाओं के लिए अध्ययन मार्ग।", [0, 1, 4]],
+  ["GATE", "GATE संस्कृत", "प्रवेश परीक्षा", "संस्कृत व्याकरण, साहित्य और दर्शन की पुनरावृत्ति।", [0, 1, 2, 5]],
+  ["ASSISTANT_PROFESSOR", "Assistant Professor", "उच्च शिक्षा", "संस्कृत साहित्य, दर्शन और विषयगत ज्ञान का अध्ययन।", [1, 2, 4, 5]],
 ];
 export const track = () =>
   tracks.find(
@@ -41,11 +46,10 @@ export function Paths({ compact = false }) {
     <section className={"paths " + (compact ? "compact" : "")} lang="hi">
       {!compact && (
         <>
-          <div className="eyebrow">CHOOSE YOUR PATH</div>
-          <h2>अपना अध्ययन मार्ग चुनें</h2>
+          <h2>प्रमुख पाठ्यक्रम</h2>
         </>
       )}
-      <div className={compact ? "tabs" : "grid"}>
+      <div className={compact ? "tabs categoryTabs" : "grid"}>
         {compact && (
           <a className={!active ? "active" : ""} href="/courses">
             सभी पाठ्यक्रम
@@ -214,12 +218,12 @@ export function Info({ page, goto }) {
             <aside className="panel">
               <img
                 src="/hemant-saini.webp"
-                alt="हेमन्त"
+                alt="हेमन्तः"
                 width="719"
                 height="1280"
               />
               <small>संस्थापक एवं मार्गदर्शक</small>
-              <h3>हेमन्त</h3>
+              <h3>हेमन्तः</h3>
               <p>
                 छात्र, संस्कृत विभाग
                 <br />

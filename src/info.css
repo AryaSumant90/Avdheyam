@@ -272,3 +272,26 @@
     font-size: 16px;
   }
 }
+
+/* Learning sections retain the existing Kashi palette and welcome animation. */
+.homePaths .paths { margin-top: 0; }
+.homeResources { font-family: "Noto Serif Devanagari", serif; margin: 48px 0; }
+.homeResources h2, .homeFounder h2 { font-family: inherit; letter-spacing: 0; line-height: 1.45; font-size: clamp(26px, 2.4vw, 36px); }
+.resourceCard { text-align: left; display: flex; flex-direction: column; align-items: flex-start; }
+.resourceCard > svg { width: 32px; height: 32px; color: var(--gold); margin-bottom: 14px; }
+.resourceCard h3 { font-family: inherit; font-size: 22px; letter-spacing: 0; margin: 0; }
+.resourceCard p { margin: 10px 0 18px; font-weight: 400; line-height: 1.75; }
+.resourceCard .link { margin-top: auto; }
+.resourceCard:hover { border-color: #bd822b; transform: translateY(-3px); color: var(--navy); }
+.paths .categoryTabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.homeFounder { display: grid; grid-template-columns: minmax(120px, 210px) minmax(0, 1fr); align-items: center; gap: 32px; margin-top: 48px; font-family: "Noto Serif Devanagari", serif; background: #fffaef; }
+.homeFounder img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: center 25%; border-radius: 14px; }
+.homeFounder h2 { margin: 8px 0 12px; }
+.homeFounder p { font-size: 17px; }
+.homeFounder .actions { justify-content: flex-start; margin-top: 20px; }
+@media (max-width: 650px) {
+  .homeResources { margin: 34px 0; }
+  .homeFounder { grid-template-columns: 1fr; gap: 20px; margin-top: 32px; }
+  .homeFounder img { width: min(100%, 200px); }
+}
+@media (prefers-reduced-motion: reduce) { .resourceCard { transition: none; } }
