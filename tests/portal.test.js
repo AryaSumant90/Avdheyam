@@ -135,6 +135,12 @@ test(
     const { id } = await call(teacher, "save", { kind, data });
     assert.equal((await call("", "catalog")).quizzes.length, 0);
     await call(teacher, "visibility", { kind, id, publish: true });
+    await call(student, "price", { kind, id, price: 0 }, 403);
+    await call(teacher, "price", { kind, id, price: 1.001 }, 400);
+    await call(teacher, "price", { kind, id, price: 0 });
+    assert.equal((await call("", "catalog")).quizzes[0].isPaid, false);
+    await call(teacher, "price", { kind, id, price: 125 });
+    await call(student, "order", { kind, id, expectedPaise: 100 }, 409);
     assert.equal((await call("", "catalog")).quizzes[0].questions, undefined);
     await call(student, "open", { kind, id }, 403);
     const order = "order_Local01",

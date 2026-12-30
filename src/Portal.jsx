@@ -167,6 +167,16 @@ export function Account({ session, goto, page, refresh }) {
         location.replace("/");
         return;
       }
+      const back = sessionStorage.getItem("avReturn");
+      sessionStorage.removeItem("avReturn");
+      if (
+        back &&
+        /^\/(courses|buy)\/[a-f0-9]{24}$/.test(back) &&
+        !roles(s.user)
+      ) {
+        location.replace(back);
+        return;
+      }
       goto(roles(s.user) ? "Admin" : "Account");
     } catch (e) {
       say(e.message);
@@ -398,13 +408,25 @@ export function Library({ page, session, refresh, goto, start }) {
     }
   }
   async function buy(o) {
-    if (!u) return goto("Login");
+    if (!u) {
+      sessionStorage.setItem(
+        "avReturn",
+        (kind === "courses" ? "/courses/" : "/buy/") + o._id,
+      );
+      return goto("Login");
+    }
     wait(true);
     say("");
     try {
-      const order = await request("order", { kind, id: o._id });
+      const order = await request("order", {
+        kind,
+        id: o._id,
+        expectedPaise: Math.round(price(o) * 100),
+      });
       if (order.free) {
         await refresh();
+        await open(o);
+        wait(false);
         return;
       }
       await script("https://checkout.razorpay.com/v1/checkout.js");
@@ -421,14 +443,19 @@ export function Library({ page, session, refresh, goto, start }) {
             await open(o);
           } catch (e) {
             say(e.message + " Check Purchases in your account.");
+          } finally {
+            wait(false);
           }
         },
         modal: { ondismiss: () => wait(false) },
       });
+      checkout.on("payment.failed", () =>
+        say("Payment failed. Check Purchases before trying again."),
+      );
       checkout.open();
+      return;
     } catch (e) {
       say(e.message);
-    } finally {
       wait(false);
     }
   }
@@ -583,11 +610,15 @@ export function Library({ page, session, refresh, goto, start }) {
                   <div className="eyebrow">
                     {o.level || o.category} ·{" "}
                     {o.year ||
-                      (owned(o)
-                        ? "Unlocked"
-                        : price(o)
-                          ? "₹" + price(o)
-                          : "Free")}
+                      (roles(u)
+                        ? price(o)
+                          ? "₹" + price(o) + " · Staff preview"
+                          : "Free · Staff preview"
+                        : owned(o)
+                          ? "Unlocked"
+                          : price(o)
+                            ? "₹" + price(o)
+                            : "Free")}
                   </div>
                   <h3>{o.title}</h3>
                   <p>
@@ -642,7 +673,10 @@ function Fields({ kind, d, set, courses = [] }) {
       onChange: (e) =>
         set({
           ...d,
-          [k]: type === "number" ? Number(e.target.value) : e.target.value,
+          [k]:
+            type === "number" && e.target.value !== ""
+              ? Number(e.target.value)
+              : e.target.value,
         }),
     };
     return (
@@ -743,6 +777,49 @@ const defaults = {
   type: "video",
   year: new Date().getFullYear(),
 };
+function PriceControl({ item, kind, run, busy }) {
+  const [editing, toggle] = state(false),
+    [value, change] = state(
+      String(kind === "quizzes" && item.isPaid === false ? 0 : item.price || 0),
+    );
+  if (!editing)
+    return (
+      <button className="link" onClick={() => toggle(true)}>
+        Set price
+      </button>
+    );
+  return (
+    <form
+      className="priceForm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => {
+          await request("price", { kind, id: item._id, price: Number(value) });
+          toggle(false);
+        });
+      }}
+    >
+      <label>
+        Price in ₹ · 0 for free
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          max="500000"
+          required
+          value={value}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      <button className="primary" disabled={busy}>
+        Save price
+      </button>{" "}
+      <button type="button" onClick={() => toggle(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
 export function Admin({ session, studio, editor, goto }) {
   const [data, set] = state(null),
     [kind, tab] = state(() => {
@@ -956,11 +1033,16 @@ export function Admin({ session, studio, editor, goto }) {
                               ? o.category + " · " + o.year
                               : (o.isPublished ? "Published" : "Draft") +
                                 " · ₹" +
-                                (o.price || 0)}
+                                (kind === "quizzes" && o.isPaid === false
+                                  ? 0
+                                  : o.price || 0)}
                     </p>
                   </div>
                   {!["users", "payments"].includes(kind) && (
-                    <div className="row">
+                    <div className="row" style={{ flexWrap: "wrap" }}>
+                      {admin && ["courses", "quizzes"].includes(kind) && (
+                        <PriceControl {...{ kind, item: o, run, busy }} />
+                      )}
                       <button
                         className="link"
                         disabled={busy}

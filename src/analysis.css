@@ -1,0 +1,147 @@
+.results {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.scoreBoard {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: 32px;
+  background: #102e50;
+  color: white;
+  border-radius: 20px;
+}
+.scoreBoard .eyebrow {
+  color: #ffd690;
+}
+.scoreBoard h2 {
+  margin: 9px 0 14px;
+}
+.scoreBoard p {
+  color: #dde8f4;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.scoreRing {
+  border-radius: 50%;
+  background: conic-gradient(#ffcf79 var(--score), #36516c 0);
+  width: 125px;
+  flex: none;
+  padding: 9px;
+}
+.scoreRing strong {
+  display: grid;
+  place-items: center;
+  background: #102e50;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 29px;
+}
+.tallies {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+}
+.tallies div {
+  border-radius: 14px;
+  padding: 14px 8px;
+  text-align: center;
+}
+.tallies b {
+  display: block;
+  font-size: 26px;
+}
+.results .s1,
+.results .correctLine {
+  color: #13614b;
+  background: #e5f5eb;
+}
+.results .s2 {
+  color: #a63827;
+  background: #ffebe6;
+}
+.results .s3 {
+  color: #76511b;
+  background: #fff0cf;
+}
+.focusRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  font-size: 15px;
+  margin: 18px 0;
+}
+.focusRow progress,
+.focusRow div {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.focusRow div {
+  color: #566575;
+}
+.answerReview.panel {
+  margin: 14px 0;
+}
+.answerReview .between span {
+  padding: 5px 10px;
+  white-space: nowrap;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.answerReview svg {
+  width: 15px;
+}
+.answerReview h4 {
+  font-size: 19px;
+  line-height: 1.55;
+  margin: 17px 0;
+}
+.answerLine {
+  display: grid;
+  grid-template-columns: 135px 1fr;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f6f7f9;
+  margin-top: 7px;
+  line-height: 1.6;
+}
+.answerReview p {
+  margin-bottom: 0;
+}
+@media (max-width: 550px) {
+  .scoreBoard {
+    padding: 18px;
+    gap: 14px;
+  }
+  .scoreRing {
+    width: 75px;
+    padding: 6px;
+  }
+  .scoreRing strong {
+    font-size: 18px;
+  }
+  .scoreBoard h2 {
+    font-size: 24px;
+  }
+  .scoreBoard .eyebrow:after {
+    display: none;
+  }
+  .scoreBoard p,
+  .scoreBoard {
+    font-size: 13px;
+  }
+  .answerLine {
+    grid-template-columns: 1fr;
+  }
+  .answerLine span {
+    font-size: 13px;
+  }
+  .answerReview .between {
+    font-size: 14px;
+  }
+  .results .tabs {
+    gap: 6px;
+  }
+}

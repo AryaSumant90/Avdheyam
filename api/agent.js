@@ -110,7 +110,7 @@ export default async function handler(req, res) {
     (quiz
       ? "Generate exactly " +
         count +
-        ' distinct, accurate Sanskrit MCQs on the requested topic. Base on supplied notes if present. This is one batch of a larger test. Cover a fresh subtopic, avoid repeating or paraphrasing previous questions, and do not number questions. Return {"title":"short quiz title","questions":[{"question":"...","options":["A","B","C","D"],"correct":0,"why":"brief teaching explanation"}]}. Use four distinct answers with one correct, vary zero-based correct index.'
+        ' distinct, accurate Sanskrit MCQs on the requested topic. Base on supplied notes if present. This is one batch of a larger test. Cover a fresh subtopic, avoid repeating or paraphrasing previous questions, and do not number questions. Return {"title":"short quiz title","questions":[{"topic":"short subtopic","question":"...","options":["A","B","C","D"],"correct":0,"why":"brief teaching explanation"}]}. Use four distinct answers with one correct, vary zero-based correct index.'
       : 'Never generate quizzes, tests or question banks. Answer only individual Sanskrit study questions with a concise explanation and example. Return {"answer":"plain text"}');
   const deadline = Date.now() + 50000;
   let limited = false;
@@ -172,7 +172,8 @@ export default async function handler(req, res) {
         return res.json({
           title: typeof data.title === "string" ? data.title : topic,
           questions: data.questions.map(
-            ({ question, options, correct, why }) => ({
+            ({ question, options, correct, why, topic }) => ({
+              topic: typeof topic === "string" ? topic.slice(0, 100) : "",
               question,
               options,
               correct,

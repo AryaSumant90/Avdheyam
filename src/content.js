@@ -179,7 +179,7 @@ export function shuffle(a) {
 }
 export function bank(lessons, n) {
   return shuffle(
-    lessons.flatMap(({ pairs, prompt, body }) =>
+    lessons.flatMap(({ pairs, prompt, body, name }) =>
       pairs.map(([word, answer]) => {
         const options = shuffle([
           answer,
@@ -189,6 +189,7 @@ export function bank(lessons, n) {
           ),
         ]);
         return {
+          topic: name,
           question: prompt + " — " + word,
           options,
           correct: options.indexOf(answer),

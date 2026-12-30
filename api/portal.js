@@ -1,7 +1,13 @@
 import { ObjectId } from "mongodb";
 import { database, current, ensure, id, staff } from "../server/store.js";
 import { account } from "../server/accounts.js";
-import { commerce, owns, cost } from "../server/commerce.js";
+import {
+  commerce,
+  owns,
+  cost,
+  checkedPrice,
+  checkoutEnabled,
+} from "../server/commerce.js";
 const str = (v, n = 200, optional = false) => {
   ensure(
     typeof v === "string" && v.length <= n && (optional || v.trim()),
@@ -24,14 +30,7 @@ async function save(db, user, b) {
   const collection = db.collection(kind);
   const doc = { title: str(d.title), updatedAt: new Date() };
   if (kind === "courses" || kind === "quizzes") {
-    ensure(
-      Number.isFinite(d.price) &&
-        d.price >= 0 &&
-        d.price <= 500000 &&
-        (d.price === 0 || d.price >= 1),
-      "Invalid price.",
-    );
-    doc.price = d.price;
+    doc.price = checkedPrice(d.price);
     doc.isPublished = d.isPublished === true;
   }
   if (kind === "courses") {
@@ -74,6 +73,7 @@ async function save(db, user, b) {
         ensure(new Set(options).size === 4, "Answers must be distinct.");
         return {
           _id: new ObjectId(),
+          topic: str(q.topic || "", 100, true),
           questionText: str(q.question, 3000),
           options,
           correctOption: q.correct,
@@ -171,7 +171,7 @@ let cached,
   expires = 0;
 function catalogFor(db) {
   if (!cached || Date.now() > expires) {
-    expires = Date.now() + 10000;
+    expires = Date.now() + 2000;
     cached = readCatalog(db).catch((err) => {
       cached = null;
       throw err;
@@ -207,7 +207,7 @@ export default async function handler(req, res) {
           .catch(() => false),
         user: await current(req),
         google: process.env.GOOGLE_CLIENT_ID || "",
-        checkout: !!(process.env.KEY_ID && process.env.KEY_SECRET),
+        checkout: checkoutEnabled(),
         reset: !!(
           process.env.SMTP_USER &&
           process.env.SMTP_HOST &&
@@ -253,6 +253,7 @@ export default async function handler(req, res) {
         title: item.title,
         duration: item.duration,
         questions: item.questions.map((q) => ({
+          topic: q.topic || "",
           question: q.questionText,
           options: q.options,
           correct: q.correctOption,
@@ -283,6 +284,26 @@ export default async function handler(req, res) {
     ensure(isStaff, "Staff access required.", 403);
     if (b.kind === "quizzes")
       ensure(user.role === "admin", "Only admins can publish quizzes.", 403);
+    if (a === "price") {
+      ensure(user.role === "admin", "Admin access required.", 403);
+      ensure(["courses", "quizzes"].includes(b.kind));
+      const price = checkedPrice(b.price);
+      const changed = await db
+        .collection(b.kind)
+        .updateOne(
+          { _id: id(b.id) },
+          {
+            $set: {
+              price,
+              updatedAt: new Date(),
+              ...(b.kind === "quizzes" ? { isPaid: price > 0 } : {}),
+            },
+          },
+        );
+      ensure(changed.matchedCount, "Item unavailable.", 404);
+      cached = null;
+      return res.json({ price });
+    }
     if (a === "admin") {
       const kinds = [
         "courses",

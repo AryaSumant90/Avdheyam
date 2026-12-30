@@ -1,3 +1,4 @@
+import Analysis, { report } from "./Analysis";
 import { buildQuiz, sizes } from "./quizBatch";
 import { Info, info, Paths, track } from "./Info";
 import {
@@ -170,6 +171,7 @@ function App() {
     [course, select] = state(courses[0]),
     [idx, lesson] = state(0),
     [draft, edit] = state(null),
+    [savedReview, setReviewRecord] = state(null),
     [api, status] = state({}),
     [filter, search] = state(""),
     [level, setLevel] = state("All"),
@@ -635,11 +637,19 @@ function App() {
         {page === "Test" && (
           <Test
             key={draft.title}
+            previous={db.history.find(
+              (h) =>
+                h.title === draft.title && h.size === draft.questions.length,
+            )}
             quiz={draft}
             studio={studio}
             finish={(r) =>
               update({
-                history: [r, ...db.history].slice(0, 100),
+                history: [r, ...db.history]
+                  .slice(0, 100)
+                  .map((entry, j) =>
+                    j < 5 ? entry : { ...entry, report: undefined },
+                  ),
                 days: active(),
               })
             }
@@ -703,6 +713,17 @@ function App() {
                 <span>
                   {v.title} · {v.date} · {v.score}/{v.size}
                 </span>
+                {v.report && (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setReviewRecord(v);
+                      goto("Results");
+                    }}
+                  >
+                    Analysis
+                  </button>
+                )}
                 {v.missed.length > 0 && (
                   <button
                     className="link"
@@ -716,6 +737,20 @@ function App() {
               </div>
             ))}
           </>
+        )}
+        {page === "Results" && savedReview && (
+          <div className="narrow">
+            <button className="link" onClick={() => goto("My Progress")}>
+              ← My Progress
+            </button>
+            <h2>{savedReview.title}</h2>
+            <Analysis
+              record={savedReview.report}
+              retry={(questions) =>
+                start({ title: savedReview.title, questions })
+              }
+            />
+          </div>
         )}
       </main>
       <footer className="wrap siteFoot">
@@ -1291,7 +1326,7 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
     </div>
   );
 }
-function Exam({ quiz, finish, studio }) {
+function Exam({ quiz, finish, studio, previous }) {
   const [answers, record] = state({}),
     [idx, jump] = state(0),
     [deadline, begin] = state(0),
@@ -1304,9 +1339,17 @@ function Exam({ quiz, finish, studio }) {
   const submit = () => {
     if (done) return;
     const missed = qs.filter((x, j) => answers[j] !== x.correct);
-    complete(true);
+    complete(
+      report(qs, answers, Math.max(0, quiz.duration * 60 - left), quiz.title),
+    );
     finish({
       title: quiz.title,
+      report: report(
+        qs,
+        answers,
+        Math.max(0, quiz.duration * 60 - left),
+        quiz.title,
+      ),
       score: qs.length - missed.length,
       size: qs.length,
       missed,
@@ -1354,40 +1397,18 @@ function Exam({ quiz, finish, studio }) {
           </button>
         </div>
       ) : done ? (
-        <div className="panel">
-          <div className="eyebrow">{left ? "TEST COMPLETE" : "TIME UP"}</div>
-          <h2>
-            {qs.length - missed.length} / {qs.length} correct
-          </h2>
-          <p>
-            {attempted} attempted · {qs.length - attempted} unanswered ·{" "}
-            {quiz.duration * 60 - left} seconds used
-          </p>
-          {missed.length > 0 && (
-            <button
-              className="secondary"
-              onClick={() =>
-                setReview({ title: quiz.title, questions: missed })
-              }
-            >
-              Retry mistakes
-            </button>
-          )}
-          {qs.map((x, j) => (
-            <div key={j}>
-              <hr />
-              <b>
-                {j + 1}. {x.question}
-              </b>
-              <p>
-                Your answer · {x.options[answers[j]] ?? "Skipped"}
-                <br />
-                Correct answer · {x.options[x.correct]}
-              </p>
-              {x.why}
-            </div>
-          ))}
-        </div>
+        <Analysis
+          record={done}
+          previous={previous}
+          retry={(questions) => setReview({ title: quiz.title, questions })}
+          again={() => {
+            record({});
+            jump(0);
+            complete(false);
+            begin(0);
+            window.scrollTo(0, 0);
+          }}
+        />
       ) : (
         <div className="panel">
           <div className="between">
@@ -1451,14 +1472,17 @@ function Exam({ quiz, finish, studio }) {
     </section>
   );
 }
-function Test({ quiz, finish, studio }) {
+function Test({ quiz, finish, studio, previous }) {
+  const [prior] = state(previous);
   return quiz.duration > 0 ? (
-    <Exam {...{ quiz, finish, studio }} />
+    <Exam previous={prior} {...{ quiz, finish, studio }} />
   ) : (
-    <Practice {...{ quiz, finish, studio }} />
+    <Practice previous={prior} {...{ quiz, finish, studio }} />
   );
 }
-function Practice({ quiz, finish, studio }) {
+function Practice({ quiz, finish, studio, previous }) {
+  const [started, resetTime] = state(Date.now),
+    [result, saveResult] = state(null);
   const [qs, load] = state(quiz.questions),
     [answers, record] = state([]),
     [i, next] = state(0);
@@ -1467,6 +1491,9 @@ function Practice({ quiz, finish, studio }) {
     missed = qs.filter((v, j) => v.correct !== answers[j]),
     score = qs.length - missed.length;
   function retry(items) {
+    resetTime(Date.now());
+    saveResult(null);
+    window.scrollTo(0, 0);
     load(items);
     next(0);
     record([]);
@@ -1477,7 +1504,7 @@ function Practice({ quiz, finish, studio }) {
         <ArrowLeft /> Quizzes
       </button>
       <h2>{quiz.title}</h2>
-      <div className="panel">
+      <div className={q ? "panel" : ""}>
         {q ? (
           <>
             <div className="eyebrow">
@@ -1517,14 +1544,23 @@ function Practice({ quiz, finish, studio }) {
                 <button
                   className="primary"
                   onClick={() => {
-                    if (i + 1 === qs.length)
+                    if (i + 1 === qs.length) {
+                      const analysis = report(
+                        qs,
+                        answers,
+                        Math.round((Date.now() - started) / 1000),
+                        quiz.title,
+                      );
+                      saveResult(analysis);
                       finish({
+                        report: analysis,
                         title: quiz.title,
                         score,
                         size: qs.length,
                         missed,
                         date: day(),
                       });
+                    }
                     next(i + 1);
                   }}
                 >
@@ -1535,34 +1571,12 @@ function Practice({ quiz, finish, studio }) {
             )}
           </>
         ) : (
-          <>
-            <div className="eyebrow">QUIZ COMPLETE</div>
-            <h2>
-              {score} / {qs.length} correct
-            </h2>
-            <div className="row actions">
-              {!!missed.length && (
-                <button className="primary" onClick={() => retry(missed)}>
-                  Retry mistakes
-                </button>
-              )}
-              <button
-                className="secondary"
-                onClick={() => retry(quiz.questions)}
-              >
-                Try again
-              </button>
-            </div>
-            {missed.map((v, j) => (
-              <div key={j}>
-                <hr />
-                <b>{v.question}</b>
-                <p>
-                  {v.options[v.correct]} · {v.why}
-                </p>
-              </div>
-            ))}
-          </>
+          <Analysis
+            record={result}
+            previous={qs === quiz.questions ? previous : null}
+            retry={retry}
+            again={() => retry(quiz.questions)}
+          />
         )}
       </div>
     </div>
