@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { OAuth2Client } from "google-auth-library";
 import nodemailer from "nodemailer";
-import { ensure, token, hash, raw, limit } from "./store.js";
+import { ensure, token, hash, raw, limit, isAdminEmail } from "./store.js";
 export async function account(db, req, res, b) {
   const env = process.env,
     users = db.collection("users"),
@@ -118,7 +118,7 @@ export async function account(db, req, res, b) {
   }
   if (a === "signup" || (a === "google" && !user)) {
     ensure(
-      a !== "signup" || email !== env.ADMIN_EMAIL?.toLowerCase(),
+      a !== "signup" || !isAdminEmail(email),
       "Use Google sign-in for this address.",
       403,
     );

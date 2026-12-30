@@ -71,8 +71,7 @@ export async function current(req) {
     },
   );
   if (u && process.env.ADMIN_EMAIL) {
-    const owner =
-      u.email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase();
+    const owner = isAdminEmail(u.email);
     if (owner && s.googleVerified) u.role = "admin";
     if (!owner && u.role === "admin") u.role = "student";
   } else if (u && process.env.ADMIN_USER_ID === String(u._id)) u.role = "admin";
@@ -105,4 +104,13 @@ export async function limit(db, req, action, max, byUser = false) {
 export async function disconnect() {
   if (pool) await (await pool).client.close();
   pool = null;
+}
+
+export function isAdminEmail(email) {
+  return (
+    !!email &&
+    (process.env.ADMIN_EMAIL || "")
+      .split(",")
+      .some((v) => v.trim().toLowerCase() === email.trim().toLowerCase())
+  );
 }

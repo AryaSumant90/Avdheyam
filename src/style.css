@@ -750,3 +750,172 @@ progress {
     font-size: 12px;
   }
 }
+.welcome {
+  min-height: 100svh;
+  padding: 5vh 5vw;
+  display: grid;
+  place-items: center;
+  font-family: "Noto Serif Devanagari", serif;
+  background:
+    linear-gradient(105deg, #fff5dfba, #fff8e9e8 65%, #fff2d7ad),
+    url(/hero.webp) center/cover;
+}
+.invitation {
+  width: min(1120px, 100%);
+  padding: 36px 5% 56px;
+  border-radius: 26px;
+  background: #fffbf2f7;
+  box-shadow: 0 24px 70px #76390e28;
+  outline: 1px solid #d5a95c;
+  outline-offset: -10px;
+}
+.welcomeBrand,
+.teacherLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.welcomeBrand {
+  font-size: 26px;
+  margin: 0 auto 34px;
+}
+.welcomeBrand img {
+  width: 68px;
+  border-radius: 50%;
+}
+.verseLayout {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 7%;
+  align-items: center;
+}
+.verseLayout figure {
+  margin: 0;
+  text-align: center;
+}
+.portrait {
+  border-radius: 50% 50% 12px 12px;
+  border: 1px solid #b97a2e;
+  padding: 7px;
+  background: #fff5dd;
+  box-shadow: 0 14px 24px #673c141a;
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.verseLayout figcaption {
+  font-size: 25px;
+  margin-top: 24px;
+}
+.verseLayout figcaption span {
+  display: block;
+  color: #975320;
+  font-size: 16px;
+}
+.verseText h1 {
+  font: 500 clamp(22px, 2.35vw, 33px)/1.68 "Noto Serif Devanagari";
+  letter-spacing: 0;
+  margin: 16px 0 0;
+}
+.verseText p {
+  font-size: clamp(17px, 1.45vw, 21px);
+  line-height: 1.85;
+  color: #38455a;
+  margin: 16px 0 8px;
+  border-top: 1px solid #e7cca0;
+  padding-top: 22px;
+}
+.byline,
+.signature,
+.verseText b {
+  color: #a34b18;
+}
+.byline,
+.signature {
+  text-align: right;
+  font-size: 18px;
+}
+.verseText .primary {
+  margin-top: 12px;
+  padding-top: 5px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.teacherLink {
+  margin-top: 22px;
+  color: #85451d;
+  font-family: "Noto Serif Devanagari";
+  font-size: 16px;
+}
+.teacherLink img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+@media (max-width: 760px) {
+  .welcome {
+    padding: 14px 10px;
+  }
+  .invitation {
+    padding: 25px 17px 28px;
+    outline-offset: -6px;
+  }
+  .welcomeBrand {
+    font-size: 20px;
+    margin-bottom: 18px;
+  }
+  .welcomeBrand img {
+    width: 45px;
+  }
+  .verseLayout {
+    display: block;
+  }
+  .portrait {
+    width: 110px;
+    margin: auto;
+    border-radius: 50%;
+    padding: 4px;
+  }
+  .portrait img {
+    aspect-ratio: 1;
+  }
+  .verseLayout figcaption {
+    font-size: 19px;
+    margin: 10px 0 16px;
+  }
+  .verseLayout figcaption span {
+    font-size: 14px;
+  }
+  .verseText {
+    text-align: center;
+  }
+  .verseText .kicker,
+  .teacherLink {
+    justify-content: center;
+    margin-inline: auto;
+  }
+  .verseText h1 {
+    font-size: clamp(15px, 4.65vw, 24px);
+    margin-top: 10px;
+  }
+  .verseText p {
+    text-align: left;
+    font-size: 16px;
+    line-height: 1.72;
+    padding-top: 12px;
+    margin-top: 8px;
+  }
+  .signature,
+  .byline {
+    font-size: 15px;
+  }
+  .verseText .primary {
+    margin-top: 18px;
+  }
+}

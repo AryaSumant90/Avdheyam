@@ -73,7 +73,51 @@ async function agent(data) {
   if (!r.ok) throw Error(d.error);
   return d;
 }
+function Welcome({ enter }) {
+  return (
+    <section className="welcome" lang="hi">
+      <div className="invitation">
+        <div className="welcomeBrand">
+          <img src="/logo.webp" alt="" />
+          अवधेयं संस्कृतम्
+        </div>
+        <div className="verseLayout">
+          <figure>
+            <div className="portrait">
+              <img src="/hemant.webp" alt="हेमन्त शास्त्री" />
+            </div>
+            <figcaption>
+              हेमन्त शास्त्री<span>संस्कृत शिक्षक</span>
+            </figcaption>
+          </figure>
+          <div className="verseText">
+            <div className="kicker">
+              <span /> सुविचार <span />
+            </div>
+            <h1 lang="sa">
+              शरीरं बुद्धिहीनं यत्, सदा मूढं पराजितम्।
+              <br />
+              लोको ब्राह्मणहीनस्तु, तथैव रिपुरात्मनः।।
+            </h1>
+            <div className="byline">— हेमन्त:</div>
+            <p>
+              <b>अर्थात्:-</b> जिस प्रकार बुद्धि से हीन शरीर (बल, धन, एवं अन्य कलाएँ होते
+              हुए भी) सदा मूढ एवं पराजित होता है, उसी प्रकार ब्राह्मण से हीन संसार भी
+              आत्मशत्रु (स्वयं का ही शत्रु) की तरह होता है।
+            </p>
+            <div className="signature">!........हेमन्त.......!</div>
+            <button className="primary" onClick={enter}>
+              अध्ययन प्रारम्भ करें <ArrowRight />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 function App() {
+  const [welcome, showWelcome] = state(() => initial() === "Home");
+
   const [session, sessionSet] = state({}),
     [profile, keySet] = state("");
   async function refresh() {
@@ -254,6 +298,15 @@ function App() {
         .toLowerCase()
         .includes(filter.toLowerCase()),
   );
+  if (home && welcome)
+    return (
+      <Welcome
+        enter={() => {
+          showWelcome(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   const total = db.history.reduce((n, x) => n + x.size, 0);
   return (
     <>
@@ -348,6 +401,10 @@ function App() {
                 {canQuiz ? "Create AI Quiz" : "Take a Quiz"}
               </button>
             </div>
+            <button className="teacherLink" onClick={() => showWelcome(true)}>
+              <img src="/hemant.webp" alt="" />
+              हेमन्त शास्त्री · सुविचार <ArrowRight />
+            </button>
           </div>
         </section>
       )}
