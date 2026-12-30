@@ -54,10 +54,14 @@
   background: #fffaef;
 }
 .info aside img {
-  width: 135px;
+  width: min(100%, 222px);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: center 25%;
   display: block;
   margin: 0 auto 20px;
-  border-radius: 50%;
+  border-radius: 14px;
 }
 .info aside h3 {
   margin: 8px 0;

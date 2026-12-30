@@ -206,7 +206,7 @@ export function Info({ page, goto }) {
         <>
           <div className="split editorial">
             <aside className="panel">
-              <img src="/logo.webp" alt="अवधेयं संस्कृतम्" />
+              <img src="/hemant-saini.webp" alt="हेमन्त सैनी" width="719" height="1280" />
               <small>संस्थापक एवं मार्गदर्शक</small>
               <h3>हेमन्त सैनी</h3>
               <p>
