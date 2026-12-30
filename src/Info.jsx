@@ -36,8 +36,9 @@ export const tracks = [
   ["GATE", "GATE संस्कृत", "प्रवेश परीक्षा", "संस्कृत व्याकरण, साहित्य और दर्शन की पुनरावृत्ति।", [0, 1, 2, 5]],
   ["ASSISTANT_PROFESSOR", "Assistant Professor", "उच्च शिक्षा", "संस्कृत साहित्य, दर्शन और विषयगत ज्ञान का अध्ययन।", [1, 2, 4, 5]],
 ];
+const combinedTrack = ["TGT_PGT", "TGT / PGT संस्कृत", "शिक्षक भर्ती", "दोनों शिक्षक भर्ती परीक्षाओं के पाठ्यक्रम और अध्ययन सामग्री।", [0, 1, 2, 4]];
 export const track = () =>
-  tracks.find(
+  [...tracks, combinedTrack].find(
     (t) => t[0] === new URLSearchParams(location.search).get("level"),
   );
 export function Paths({ compact = false }) {
@@ -55,7 +56,7 @@ export function Paths({ compact = false }) {
             सभी पाठ्यक्रम
           </a>
         )}
-        {tracks.map(([key, title, level, text]) => (
+        {(compact ? [...tracks, combinedTrack] : tracks).map(([key, title, level, text]) => (
           <a
             key={key}
             className={
