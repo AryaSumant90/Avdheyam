@@ -665,13 +665,18 @@ async function extract(file) {
   pdf.GlobalWorkerOptions.workerSrc = (
     await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
   ).default;
-  const doc = await pdf.getDocument({ data: await file.arrayBuffer() }).promise;
+  const task = pdf.getDocument({ data: await file.arrayBuffer() });
   let s = "";
-  for (let i = 1; i <= doc.numPages && s.length <= 12000; i++) {
-    const page = await doc.getPage(i);
-    s += (await page.getTextContent()).items.map((o) => o.str).join(" ") + "\n";
+  try {
+    const doc = await task.promise;
+    for (let i = 1; i <= doc.numPages && s.length <= 12000; i++) {
+      const page = await doc.getPage(i);
+      s +=
+        (await page.getTextContent()).items.map((o) => o.str).join(" ") + "\n";
+    }
+  } finally {
+    await task.destroy();
   }
-  await doc.destroy();
   if (!s.trim()) throw Error("No text found. Use a text PDF or paste notes.");
   return s;
 }
