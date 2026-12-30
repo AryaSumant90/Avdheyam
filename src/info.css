@@ -221,3 +221,54 @@
       url(/hero.webp);
   }
 }
+.info .banner:has(.aboutVerse) {
+  margin-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background-image:
+    linear-gradient(95deg, #fff2dc 15%, #fff2dcf5 46%, #fff2dc00 85%),
+    url(/hero.webp);
+}
+.aboutVerse {
+  font-size: clamp(18px, 1.85vw, 28px);
+  line-height: 1.8;
+  margin-top: 18px;
+}
+.aboutVerse span,
+.aboutMeaning b,
+.aboutMeaning div {
+  color: #904217;
+}
+.aboutVerse span {
+  white-space: nowrap;
+  font-size: 0.8em;
+}
+.aboutMeaning {
+  background: #fff9ef;
+  padding: 24px 5% 18px;
+  border: 1px solid #efdbc1;
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  margin-bottom: 38px;
+}
+.aboutMeaning p {
+  margin: 0;
+}
+.aboutMeaning div {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 18px;
+}
+@media (max-width: 760px) {
+  .info .banner:has(.aboutVerse) {
+    background-image:
+      linear-gradient(95deg, #fff2dc 5%, #fff2dcde 74%, #fff2dc73),
+      url(/hero.webp);
+  }
+  .aboutVerse {
+    font-size: clamp(15px, 4.55vw, 21px);
+  }
+  .aboutVerse span {
+    display: block;
+    font-size: 16px;
+  }
+}

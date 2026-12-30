@@ -192,21 +192,32 @@ export function Info({ page, goto }) {
         <div className="eyebrow">अवधेयं संस्कृतम्</div>
         <h1>{info[page]}</h1>
         {about && (
-          <p>
-            ।। न किञ्चित् शाश्वतमिदम् ।।
+          <div className="aboutVerse" lang="sa">
+            शरीरं बुद्धिहीनं यत्, सदा मूढं पराजितम्।
             <br />
-            ।। एको रसः करुण एव ।।
-            <br />
-            ।। ॐ शान्तिः शान्तिः शान्तिः ।।
-          </p>
+            लोको ब्राह्मणहीनस्तु, तथैव रिपुरात्मनः।। <span>( हेमन्त: )</span>
+          </div>
         )}
         {contact && <p>संस्कृत से संस्कृति तक — सीखने की यात्रा यहीं से प्रारम्भ करें।</p>}
       </div>
       {about ? (
         <>
+          <div className="aboutMeaning">
+            <p>
+              <b>अर्थात्:-</b> जिस प्रकार बुद्धि से हीन शरीर (बल, धन, एवं अन्य कलाएँ होते
+              हुए भी) सदा मूढ एवं पराजित होता है, उसी प्रकार ब्राह्मण से हीन संसार भी
+              आत्मशत्रु (स्वयं का ही शत्रु) की तरह होता है।
+            </p>
+            <div>!........हेमन्त.......!</div>
+          </div>
           <div className="split editorial">
             <aside className="panel">
-              <img src="/hemant-saini.webp" alt="हेमन्त सैनी" width="719" height="1280" />
+              <img
+                src="/hemant-saini.webp"
+                alt="हेमन्त सैनी"
+                width="719"
+                height="1280"
+              />
               <small>संस्थापक एवं मार्गदर्शक</small>
               <h3>हेमन्त सैनी</h3>
               <p>
