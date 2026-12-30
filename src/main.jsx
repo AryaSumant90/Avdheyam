@@ -11,7 +11,11 @@ import {
   routes,
   initial,
 } from "./Portal";
-import React, { useState as state, useEffect as effect } from "react";
+import React, {
+  useState as state,
+  useEffect as effect,
+  useRef as ref,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -24,6 +28,7 @@ import {
   Clock3,
   Check,
   ChevronRight,
+  ChevronLeft,
   ArrowLeft,
   Search,
   Upload,
@@ -143,6 +148,7 @@ function Welcome({ enter }) {
 }
 function App() {
   const [welcome, showWelcome] = state(() => initial() === "Home");
+  const featuredTrack = ref(null);
 
   const [session, sessionSet] = state({}),
     [profile, keySet] = state("");
@@ -316,6 +322,18 @@ function App() {
         </div>
       </article>
     );
+  };
+  const scrollFeatured = (direction) => {
+    const track = featuredTrack.current;
+    const firstCard = track?.querySelector("article");
+    if (!track || !firstCard) return;
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    track.scrollBy({
+      left: direction * (firstCard.getBoundingClientRect().width + gap),
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
   };
   effect(() => {
     document.title =
@@ -495,9 +513,25 @@ function App() {
                 </h2>
               </div>
               {home && (
-                <button className="link" onClick={() => goto("Courses")}>
-                  View all courses <ArrowRight />
-                </button>
+                <div className="row featuredActions">
+                  <button
+                    className="carouselArrow"
+                    aria-label="Previous featured course"
+                    onClick={() => scrollFeatured(-1)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <button
+                    className="carouselArrow"
+                    aria-label="Next featured course"
+                    onClick={() => scrollFeatured(1)}
+                  >
+                    <ChevronRight />
+                  </button>
+                  <button className="link" onClick={() => goto("Courses")}>
+                    View all courses <ArrowRight />
+                  </button>
+                </div>
               )}
             </div>
             {!home && (
@@ -520,8 +554,14 @@ function App() {
                 </select>
               </div>
             )}
-            <div className="grid">
-              {(home ? courses.slice(0, 3) : list).map(card)}
+            <div
+              className={home ? "grid featuredTrack" : "grid"}
+              ref={home ? featuredTrack : null}
+              role={home ? "region" : undefined}
+              aria-roledescription={home ? "carousel" : undefined}
+              aria-label={home ? "Featured courses" : undefined}
+            >
+              {(home ? courses : list).map(card)}
             </div>
             {!list.length && (
               <p>
