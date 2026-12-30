@@ -23,7 +23,7 @@ const url = (v) => {
   );
   return v;
 };
-const levels = ["UG", "PG", "UGC_NET"];
+const levels = ["UG", "PG", "UGC_NET", "TGT", "PGT", "DSSSB", "GATE", "ASSISTANT_PROFESSOR"];
 async function save(db, user, b) {
   const { kind, data: d } = b;
   ensure(["courses", "quizzes", "pyqs", "lectures"].includes(kind) && d);
