@@ -299,3 +299,34 @@
 /* Align adjacent cards on the same grid row. */
 .paths .grid > .panel,
 .homeResources .grid > .panel { margin-top: 0; }
+
+/* Browse navigation, using Avdheyam's existing cream, gold and navy palette. */
+.browseSection { margin: 0 0 44px; }
+.browseSection h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; margin: 0 0 24px; }
+.browseSection h2 span { font: 500 18px "Noto Serif Devanagari", serif; letter-spacing: 0; color: var(--gold); }
+.browseGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.browseTile { min-width: 0; min-height: 94px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; display: flex; align-items: center; gap: 13px; background: #fffdf7; color: var(--navy); box-shadow: 0 3px 10px #102e5008; text-decoration: none; font-size: 17px; font-weight: 650; line-height: 1.3; }
+.browseTile:hover, .browseTile:focus-visible { color: var(--navy); border-color: #bf8547; background: #fff4df; transform: translateY(-2px); }
+.browseTile > span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.browseIcon { width: 45px; height: 45px; flex: 0 0 45px; display: grid; place-items: center; background: #f6e5cc; color: #97501a; border-radius: 11px; }
+.browseIcon svg { width: 24px; height: 24px; }
+.browseChevron { width: 17px; height: 17px; color: var(--gold); }
+.homeCatalog { margin: 0 0 42px; }
+.homeCatalog .heading h2 { margin: 0; }
+.homeCatalog h3 a, .homeCatalog .link { text-decoration: none; }
+.homeCatalog .courseExcerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.resourceTabs a { padding: 10px 15px; background: #f8efdf; border-radius: 32px; text-decoration: none; font-weight: 600; }
+@media (max-width: 800px) {
+  .browseGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 480px) {
+  .browseSection { margin-bottom: 32px; }
+  .browseSection h2 { margin-bottom: 18px; }
+  .browseSection h2 span { font-size: 15px; }
+  .browseGrid { gap: 10px; }
+  .browseTile { min-height: 82px; gap: 8px; padding: 11px 9px; font-size: 14px; border-radius: 12px; }
+  .browseIcon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 8px; }
+  .browseIcon svg { width: 20px; height: 20px; }
+  .browseChevron { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .browseTile { transition: none; } .browseTile:hover { transform:none; } }
