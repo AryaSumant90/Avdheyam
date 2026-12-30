@@ -214,12 +214,12 @@ export function Info({ page, goto }) {
             <aside className="panel">
               <img
                 src="/hemant-saini.webp"
-                alt="हेमन्त सैनी"
+                alt="हेमन्त शास्त्री"
                 width="719"
                 height="1280"
               />
               <small>संस्थापक एवं मार्गदर्शक</small>
-              <h3>हेमन्त सैनी</h3>
+              <h3>हेमन्त शास्त्री</h3>
               <p>
                 छात्र, संस्कृत विभाग
                 <br />
