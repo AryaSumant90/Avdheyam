@@ -295,3 +295,7 @@
   .homeFounder img { width: min(100%, 200px); }
 }
 @media (prefers-reduced-motion: reduce) { .resourceCard { transition: none; } }
+
+/* Align adjacent cards on the same grid row. */
+.paths .grid > .panel,
+.homeResources .grid > .panel { margin-top: 0; }
