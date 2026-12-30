@@ -37,6 +37,7 @@ export const routes = {
   Quizzes: "/quizzes",
   Account: "/dashboard",
   Courses: "/courses",
+  Resources: "/resources",
 };
 export const initial = () =>
   location.pathname.startsWith("/courses/")
@@ -88,6 +89,7 @@ const titles = {
   quizzes: "Quizzes",
   pyqs: "PYQs",
   lectures: "Lectures",
+  avResources: "Study Resources",
   users: "Students & staff",
   payments: "Payments",
 };
@@ -355,6 +357,89 @@ export function Account({ session, goto, page, refresh }) {
     </div>
   );
 }
+const resourceTitles = { video: "Free Videos", ebook: "E-books", syllabus: "Syllabus" };
+function useCatalog(session) {
+  const [data, set] = state(null), [error, warn] = state("");
+  effect(() => {
+    if (!session.configured) return;
+    let active = true;
+    request("catalog")
+      .then((result) => { if (active) set(result); })
+      .catch((e) => { if (active) warn(e.message); });
+    return () => { active = false; };
+  }, [session.configured]);
+  return { data, error };
+}
+export function FeaturedCatalog({ session }) {
+  const { data } = useCatalog(session);
+  if (!data?.courses?.length) return null;
+  return (
+    <section className="homeCatalog">
+      <div className="between heading">
+        <h2>Featured Courses</h2>
+        <a className="link" href="/courses">View all <ArrowRight /></a>
+      </div>
+      <div className="grid featuredTrack" aria-label="Published courses">
+        {data.courses.map((o) => (
+          <article key={o._id}>
+            <a className="cover" href={"/courses/" + o._id}>
+              <img src={safe(o.thumbnail) || "/hero.webp"} alt="" loading="lazy" />
+              <span className="tag">{o.level}</span>
+            </a>
+            <div className="pad">
+              <h3><a href={"/courses/" + o._id}>{o.title}</a></h3>
+              <p className="courseExcerpt">{o.description}</p>
+              <div className="between">
+                <b>{Number(o.price) > 0 ? "₹" + o.price : "Free"}</b>
+                <a className="link" href={"/courses/" + o._id}>View course <ArrowRight /></a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+export function ResourceLibrary({ session }) {
+  const type = new URLSearchParams(location.search).get("type") || "video";
+  const currentType = Object.hasOwn(resourceTitles, type) ? type : "video";
+  const { data, error } = useCatalog(session);
+  const [query, setQuery] = state("");
+  const items = (data?.resources || []).filter((o) =>
+    o.resourceType === currentType && safe(o.fileUrl) &&
+    [o.title, o.description, o.category].join(" ").toLowerCase().includes(query.toLowerCase())
+  );
+  return (
+    <section className="library" lang="en">
+      <h2>{resourceTitles[currentType]}</h2>
+      <div className="tabs resourceTabs">
+        {Object.entries(resourceTitles).map(([k, title]) => (
+          <a key={k} className={k === currentType ? "active" : ""} href={"/resources?type=" + k}>{title}</a>
+        ))}
+      </div>
+      {session.configured === false && <Notice />}
+      <ErrorBox msg={error} />
+      {data ? (
+        <>
+          <input aria-label="Search study resources" placeholder="Search study resources" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {!items.length && <p>{query ? "No matching resources." : "No resources published here yet."}</p>}
+          <div className="grid">
+            {items.map((o) => (
+              <article key={o._id} className="pad">
+                <div className="eyebrow">{o.category || "Sanskrit"}</div>
+                <h3>{o.title}</h3>
+                {o.description && <p>{o.description}</p>}
+                <a className="link" href={safe(o.fileUrl)} target="_blank" rel="noreferrer">
+                  {currentType === "video" ? "Watch video" : "Open document"} <ArrowRight />
+                </a>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : session.configured && !error ? <p>Loading resources…</p> : null}
+    </section>
+  );
+}
 export function Library({ page, session, refresh, goto, start }) {
   const kind =
     page === "Courses" ? "courses" : page === "Quizzes" ? "quizzes" : "pyqs";
@@ -366,6 +451,7 @@ export function Library({ page, session, refresh, goto, start }) {
     [level, pick] = state(
       new URLSearchParams(location.search).get("level") || "All",
     );
+  const liveOnly = kind === "courses" && new URLSearchParams(location.search).get("mode") === "live";
   const u = session.user;
   const owned = (o) =>
     roles(u) ||
@@ -462,7 +548,9 @@ export function Library({ page, session, refresh, goto, start }) {
   const list = (data?.[kind] || [])
     .filter(
       (o) =>
+        (!liveOnly || data.liveCourseIds?.includes(o._id)) &&
         (level === "All" ||
+          (level === "TGT_PGT" && ["TGT", "PGT"].includes(o.level || o.category)) ||
           level === (o.level || o.category) ||
           (level === "Mine" && owned(o))) &&
         [o.title, o.subject, o.description, o.year]
@@ -517,7 +605,7 @@ export function Library({ page, session, refresh, goto, start }) {
       </div>
     );
   }
-  if (page === "Courses" && !targetId && !data?.courses.length && !error)
+  if (page === "Courses" && !liveOnly && !targetId && !data?.courses.length && !error)
     return null;
   return (
     <section className="library">
@@ -526,7 +614,7 @@ export function Library({ page, session, refresh, goto, start }) {
       </div>
       <h2>
         {page === "Courses"
-          ? "Online Courses"
+          ? liveOnly ? "Live Courses" : "Online Courses"
           : page === "PYQs"
             ? "Previous Year Papers"
             : "Published Quizzes"}
@@ -593,6 +681,7 @@ export function Library({ page, session, refresh, goto, start }) {
                 {[
                   "All",
                   ...levels,
+                  "TGT_PGT",
                   ...(kind === "quizzes" ? ["General"] : []),
                   ...(u && kind !== "pyqs" ? ["Mine"] : []),
                 ].map((v) => (
@@ -600,7 +689,7 @@ export function Library({ page, session, refresh, goto, start }) {
                 ))}
               </select>
             </div>
-            {!list.length && <Empty />}
+            {!list.length && (liveOnly ? <p>No live courses published yet.</p> : <Empty />)}
             <div className="grid">
               {list.map((o) => (
                 <article key={o._id} className="pad">
@@ -704,7 +793,8 @@ function Fields({ kind, d, set, courses = [] }) {
   const q = kind === "quizzes",
     c = kind === "courses",
     l = kind === "lectures",
-    p = kind === "pyqs";
+    p = kind === "pyqs",
+    resource = kind === "avResources";
   return (
     <>
       {!q && input("Title", "title", "text", true)}
@@ -728,8 +818,9 @@ function Fields({ kind, d, set, courses = [] }) {
       )}
       <div className="gridFields">
         {c && input("Level", "level", levels)}
-        {(p || q) &&
-          input("Category", "category", q ? [...levels, "General"] : levels)}
+        {(p || q || resource) &&
+          input("Category", "category", q || resource ? [...levels, "General"] : levels)}
+        {resource && input("Resource type", "resourceType", ["video", "ebook", "syllabus"], true)}
         {q && input("Duration (min)", "duration", "number", true)}
         {(c || q) && input("Price (₹, 0 for free)", "price", "number", true)}
         {c && input("Subject", "subject", "text", true)}
@@ -738,6 +829,12 @@ function Fields({ kind, d, set, courses = [] }) {
         {l && input("Order", "order", "number")}
       </div>
       {c && input("Thumbnail link", "thumbnail", "url")}
+      {resource && (
+        <>
+          {input("Public HTTPS video or document link", "fileUrl", "url", true)}
+          <p>Only add links you have permission to share publicly.</p>
+        </>
+      )}
       {l && (
         <>
           {input("Video link", "videoUrl", "url")}
@@ -773,6 +870,7 @@ const defaults = {
   price: 0,
   level: "UG",
   category: "UG",
+  resourceType: "ebook",
   order: 1,
   type: "video",
   year: new Date().getFullYear(),
@@ -968,9 +1066,9 @@ export function Admin({ session, studio, editor, goto }) {
           <Fields {...{ kind, d, set: form, courses: data?.courses }} />
           <div className="row actions">
             <button className="primary" disabled={busy} value="publish">
-              {kind === "courses" ? "Publish course" : "Save"}
+              {kind === "courses" ? "Publish course" : kind === "avResources" ? "Publish resource" : "Save"}
             </button>
-            {kind === "courses" && (
+            {["courses", "avResources"].includes(kind) && (
               <button disabled={busy} className="secondary" value="draft">
                 Save draft
               </button>
@@ -1031,7 +1129,9 @@ export function Admin({ session, studio, editor, goto }) {
                                 ?.title
                             : kind === "pyqs"
                               ? o.category + " · " + o.year
-                              : (o.isPublished ? "Published" : "Draft") +
+                              : kind === "avResources"
+                                ? resourceTitles[o.resourceType] + " · " + (o.isPublished ? "Published" : "Draft")
+                                : (o.isPublished ? "Published" : "Draft") +
                                 " · ₹" +
                                 (kind === "quizzes" && o.isPaid === false
                                   ? 0
@@ -1050,7 +1150,7 @@ export function Admin({ session, studio, editor, goto }) {
                       >
                         Edit
                       </button>
-                      {["courses", "quizzes"].includes(kind) ? (
+                      {["courses", "quizzes", "avResources"].includes(kind) ? (
                         <button
                           className="secondary"
                           disabled={busy}
