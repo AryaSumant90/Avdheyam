@@ -742,7 +742,7 @@ function App() {
           <button onClick={() => goto("Admin")}>एडमिन पैनल</button>
         </div>
         <div className="creditLine">
-          © {new Date().getFullYear()} Avdheyam · Made by Arya Sumant
+          © {new Date().getFullYear()} Avdheyam
         </div>
       </footer>
       {page !== "Test" && (
