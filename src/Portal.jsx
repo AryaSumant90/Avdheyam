@@ -82,7 +82,7 @@ function script(url) {
     });
   return scripts[url];
 }
-const levels = ["UG", "PG", "UGC_NET"];
+const levels = ["UG", "PG", "UGC_NET", "TGT", "PGT", "DSSSB", "GATE", "ASSISTANT_PROFESSOR"];
 const titles = {
   courses: "Courses",
   quizzes: "Quizzes",
