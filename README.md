@@ -13,7 +13,7 @@
 
 ## Publish content
 
-- Admin panel → Create AI quiz → enter a topic or import notes → Generate & autofill → review answers → choose category, optional course, duration and price → Publish quiz. Use Save draft for staff-only review. Students see published quizzes at /quizzes. The editor's regular Save button is for local practice only. Course associations are labels and paid quizzes require separate purchase. Practice answers are delivered to the browser after access checks. The duration is a study suggestion.
+- Admin panel → Create AI quiz → enter a topic or import notes → Generate & autofill → review answers → choose category, optional course, duration and price → Publish quiz. Use Save draft for staff-only review. Students see published quizzes at /quizzes. The editor's regular Save button is for local practice only. Course associations are labels and paid quizzes require separate purchase. Practice answers are delivered to the browser after access checks. Published quizzes use a browser countdown and submit at expiry.
 - Quiz generation reads text-based PDFs or TXT up to 8 MB locally. Check extracted Devanagari. Up to 12,000 characters are sent to the AI provider on generation. Scanned PDFs need OCR first. Do not upload confidential material.
 - Courses → Add → Publish course. Lectures → Add → choose that course, then add a video, notes or meeting URL. Use HTTPS links. Existing relative upload links refer to the original domain. Access control for external files depends on the hosting service.
 - PYQs → Add → choose year and category. Upload a PDF up to 3 MB or use an HTTPS link. Papers are public. Use only documents intended for publication.

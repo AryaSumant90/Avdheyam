@@ -11,6 +11,16 @@
     { "source": "/pyq", "destination": "/index.html" },
     { "source": "/quizzes", "destination": "/index.html" },
     { "source": "/dashboard", "destination": "/index.html" },
-    { "source": "/courses", "destination": "/index.html" }
+    { "source": "/courses", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/contact", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/denied", "destination": "/index.html" },
+    { "source": "/forgot-password", "destination": "/index.html" },
+    { "source": "/reset-password/:token", "destination": "/index.html" },
+    { "source": "/courses/:id", "destination": "/index.html" },
+    { "source": "/quiz/:id", "destination": "/index.html" },
+    { "source": "/buy/:id", "destination": "/index.html" }
   ]
 }

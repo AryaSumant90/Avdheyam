@@ -24,6 +24,12 @@ const safe = (url) =>
         ? old + url
         : "";
 export const routes = {
+  About: "/about",
+  Contact: "/contact",
+  Terms: "/terms",
+  Privacy: "/privacy",
+  Denied: "/denied",
+  Forgot: "/forgot-password",
   Login: "/login",
   Signup: "/signup",
   Admin: "/admin",
@@ -33,12 +39,17 @@ export const routes = {
   Courses: "/courses",
 };
 export const initial = () =>
-  location.hash.startsWith("#reset=")
-    ? "Reset"
-    : location.pathname.startsWith("/admin")
-      ? "Admin"
-      : Object.keys(routes).find((p) => routes[p] === location.pathname) ||
-        "Home";
+  location.pathname.startsWith("/courses/")
+    ? "Courses"
+    : /^\/(quiz|buy)\//.test(location.pathname)
+      ? "Quizzes"
+      : location.pathname.startsWith("/reset-password/") ||
+          location.hash.startsWith("#reset=")
+        ? "Reset"
+        : location.pathname.startsWith("/admin")
+          ? "Admin"
+          : Object.keys(routes).find((p) => routes[p] === location.pathname) ||
+            "Home";
 export async function request(action, payload = {}) {
   const r = await fetch(
     "/api/portal",
@@ -94,6 +105,38 @@ function Notice() {
 }
 function ErrorBox({ msg }) {
   return msg ? <p role="alert">{msg}</p> : null;
+}
+function Enrollments({ user }) {
+  const [list, set] = state(null),
+    [error, warn] = state("");
+  effect(() => {
+    request("catalog")
+      .then((d) =>
+        set(d.courses.filter((o) => user.enrolledCourses?.includes(o._id))),
+      )
+      .catch((e) => warn(e.message));
+  }, [user._id]);
+  return (
+    <>
+      <h3>My enrolled courses</h3>
+      <ErrorBox msg={error} />
+      {list?.length === 0 && (
+        <p>
+          No courses yet. <a href="/courses">Browse courses</a>
+        </p>
+      )}
+      {list?.map((o) => (
+        <a key={o._id} className="item between" href={"/courses/" + o._id}>
+          {o.title}
+          <ArrowRight />
+        </a>
+      ))}
+      <div className="reach">
+        <a href="/pyq">Previous year papers</a>
+        <a href="/quizzes">Mock tests</a>
+      </div>
+    </>
+  );
 }
 export function Account({ session, goto, page, refresh }) {
   const u = session.user,
@@ -186,6 +229,7 @@ export function Account({ session, goto, page, refresh }) {
             Log out
           </button>
         </div>
+        <Enrollments user={u} />
         <h3>Purchases</h3>
         <ErrorBox msg={error} />
         {receipts && !(receipts.payments.length + receipts.pending.length) && (
@@ -240,7 +284,8 @@ export function Account({ session, goto, page, refresh }) {
               signup ? "signup" : forgot ? "forgot" : reset ? "reset" : "login",
               {
                 ...Object.fromEntries(new FormData(e.currentTarget)),
-                token: location.hash.slice(7),
+                token:
+                  location.hash.slice(7) || location.pathname.split("/")[2],
               },
             );
           }}
@@ -308,7 +353,9 @@ export function Library({ page, session, refresh, goto, start }) {
     [detail, show] = state(null),
     [busy, wait] = state(false),
     [search, find] = state(""),
-    [level, pick] = state("All");
+    [level, pick] = state(
+      new URLSearchParams(location.search).get("level") || "All",
+    );
   const u = session.user;
   const owned = (o) =>
     roles(u) ||
@@ -321,6 +368,20 @@ export function Library({ page, session, refresh, goto, start }) {
         .then(set)
         .catch((e) => say(e.message));
   }, [session.configured]);
+  const targetId = location.pathname.split("/")[2];
+  effect(() => {
+    if (!data || !targetId) return;
+    const target = data[kind].find((x) => x._id === targetId);
+    if (!target)
+      say("This item is unavailable. Browse the current library below.");
+    else if (
+      kind === "courses" ||
+      (location.pathname.startsWith("/quiz/") &&
+        (owned(target) || !price(target)))
+    )
+      open(target);
+    else find(target.title);
+  }, [data]);
   async function open(o) {
     say("");
     wait(true);
@@ -429,7 +490,8 @@ export function Library({ page, session, refresh, goto, start }) {
       </div>
     );
   }
-  if (page === "Courses" && !data?.courses.length && !error) return null;
+  if (page === "Courses" && !targetId && !data?.courses.length && !error)
+    return null;
   return (
     <section className="library">
       <div className="eyebrow">
@@ -530,7 +592,7 @@ export function Library({ page, session, refresh, goto, start }) {
                   <h3>{o.title}</h3>
                   <p>
                     {o.description ||
-                      (o.duration && o.duration + " min suggested")}
+                      (o.duration && o.duration + " min timed test")}
                   </p>
                   {action(o)}
                 </article>
@@ -683,7 +745,18 @@ const defaults = {
 };
 export function Admin({ session, studio, editor, goto }) {
   const [data, set] = state(null),
-    [kind, tab] = state(session.user.role === "admin" ? "quizzes" : "courses"),
+    [kind, tab] = state(() => {
+      const segment = location.pathname.split("/")[2];
+      return segment === "pyq"
+        ? "pyqs"
+        : segment === "courses"
+          ? "courses"
+          : session.user.role === "admin"
+            ? segment === "users"
+              ? "users"
+              : "quizzes"
+            : "courses";
+    }),
     [d, form] = state(null),
     [msg, say] = state(""),
     [busy, wait] = state(false),
@@ -702,6 +775,8 @@ export function Admin({ session, studio, editor, goto }) {
   }
   effect(() => {
     run(async () => {});
+    if (["/admin/pyq/create", "/admin/courses/new"].includes(location.pathname))
+      form({ ...defaults });
   }, []);
   const admin = session.user?.role === "admin";
   async function save(e) {
@@ -723,6 +798,14 @@ export function Admin({ session, studio, editor, goto }) {
       form(null);
     });
   }
+  effect(() => {
+    if (!data || !location.pathname.startsWith("/admin/courses/")) return;
+    const id = location.pathname.split("/")[3];
+    if (id === "new") return;
+    const row = data.courses.find((r) => r._id === id);
+    if (row) edit(row);
+    else say("Course unavailable.");
+  }, [!!data]);
   function edit(o) {
     if (kind === "quizzes")
       return run(async () => {
@@ -734,12 +817,17 @@ export function Admin({ session, studio, editor, goto }) {
       if (row[k]) row[k] = safe(row[k]);
     form(row);
   }
-  const items = (data?.[kind] || []).filter((o) =>
-    [o.title, o.name, o.email, o.paymentId, o.category]
-      .join(" ")
-      .toLowerCase()
-      .includes(term.toLowerCase()),
-  );
+  const [roleFilter, filterRole] = state("All");
+  const items = (data?.[kind] || [])
+    .filter(
+      (o) => kind !== "users" || roleFilter === "All" || o.role === roleFilter,
+    )
+    .filter((o) =>
+      [o.title, o.name, o.email, o.paymentId, o.category]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.toLowerCase()),
+    );
   return (
     <>
       <div className="between adminTitle">
@@ -754,6 +842,30 @@ export function Admin({ session, studio, editor, goto }) {
           </button>
         )}
       </div>
+      {admin && data?.users && (
+        <div className="grid metrics">
+          {[
+            ["Students", data.users.filter((x) => x.role === "student").length],
+            ["Teachers", data.users.filter((x) => x.role === "teacher").length],
+            [
+              "Payments received",
+              "₹" +
+                (
+                  data.payments.reduce((n, p) => n + Number(p.amount || 0), 0) /
+                  100
+                ).toLocaleString("en-IN"),
+            ],
+          ].map(([k, v]) => (
+            <div className="panel" key={k}>
+              {k}
+              <h3>{v}</h3>
+            </div>
+          ))}
+        </div>
+      )}
+      {admin && data?.users && (
+        <p>Summary of the latest 500 users and payments.</p>
+      )}
       <div className="tabs">
         {Object.keys(data || {}).map((k) => (
           <button
@@ -795,6 +907,17 @@ export function Admin({ session, studio, editor, goto }) {
         data && (
           <>
             <div className="between filters">
+              {kind === "users" && (
+                <select
+                  aria-label="User role"
+                  value={roleFilter}
+                  onChange={(e) => filterRole(e.target.value)}
+                >
+                  {["All", "student", "teacher", "admin"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              )}
               <input
                 placeholder="Search records"
                 aria-label="Search records"

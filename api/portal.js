@@ -251,6 +251,7 @@ export default async function handler(req, res) {
       ensure(allowed, "Purchase required.", 403);
       return res.json({
         title: item.title,
+        duration: item.duration,
         questions: item.questions.map((q) => ({
           question: q.questionText,
           options: q.options,

@@ -797,19 +797,6 @@ progress {
 .seal img {
   width: 100%;
   border-radius: 50%;
-  box-shadow: 0 6px 26px #ac642322;
-}
-.seal:before,
-.seal:after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border: 1px solid #c29042;
-  border-radius: 50%;
-}
-.seal:after {
-  inset: -12px;
-  border: 1px dashed #cc9c54;
 }
 .welcomeBrand {
   color: #954310;

@@ -1,3 +1,4 @@
+import { Info, info, Paths, track } from "./Info";
 import {
   Account,
   Library,
@@ -211,8 +212,9 @@ function App() {
     dt.setDate(dt.getDate() - 1);
   }
   const goto = (p) => {
+    if (p === "Home") showWelcome(false);
     const dest = routes[p] || "/";
-    if (location.pathname + location.hash !== dest)
+    if (location.pathname + location.search + location.hash !== dest)
       history.pushState({}, "", dest);
     go(p);
     toggle(false);
@@ -311,9 +313,15 @@ function App() {
       </article>
     );
   };
+  effect(() => {
+    document.title =
+      (info[page] || (page === "Home" && "Learn & Practice") || page) +
+      " | Avdheyam Sanskrit";
+  }, [page]);
   const list = courses.filter(
     (c) =>
       (level === "All" || level === c.level) &&
+      (page !== "Courses" || !track() || track()[4].includes(c.i)) &&
       (page !== "Saved" || db.saved.includes(c.i)) &&
       [c.title, c.sa, ...c.lessons.map((x) => x.name)]
         .join(" ")
@@ -364,6 +372,16 @@ function App() {
                 {p}
               </button>
             ))}
+            {!staff && (
+              <>
+                <button className="extra" onClick={() => goto("About")}>
+                  About Us
+                </button>
+                <button className="extra" onClick={() => goto("Contact")}>
+                  Contact Us
+                </button>
+              </>
+            )}
           </nav>
           <div className="row tools">
             <button aria-label="Saved courses" onClick={() => goto("Saved")}>
@@ -423,21 +441,34 @@ function App() {
                 {canQuiz ? "Create AI Quiz" : "Take a Quiz"}
               </button>
             </div>
-            <button className="teacherLink" onClick={() => showWelcome(true)}>
+            <button className="teacherLink" onClick={() => goto("About")}>
               <img src="/logo.webp" alt="" />
-              हेमन्त का सुविचार <ArrowRight />
+              अवधेयं संस्कृतम् के बारे में <ArrowRight />
             </button>
           </div>
         </section>
       )}
       <main className="wrap">
+        {info[page] && <Info {...{ page, goto }} />}
+        {page === "Courses" && <Paths compact />}
+        {page === "Admin" && session.user && !staff && (
+          <Info page="Denied" goto={goto} />
+        )}
+
         {(["Account", "Signup", "Login", "Forgot", "Reset"].includes(page) ||
-          (page === "Admin" && !staff)) && (
+          (page === "Admin" && !session.user)) && (
           <Account {...{ session, page, goto, refresh }} />
         )}
-        {page === "Admin" && staff && (
-          <Admin {...{ session, goto, editor, studio }} />
-        )}
+        {page === "Admin" &&
+          canQuiz &&
+          location.pathname === "/admin/quizzes/create" && (
+            <Studio {...{ api, editor, start, db, update }} />
+          )}
+        {page === "Admin" &&
+          staff &&
+          !(canQuiz && location.pathname === "/admin/quizzes/create") && (
+            <Admin {...{ session, goto, editor, studio }} />
+          )}
         {["Courses", "PYQs", "Quizzes"].includes(page) && (
           <Library key={page} {...{ session, goto, page, refresh, start }} />
         )}
@@ -454,7 +485,9 @@ function App() {
                     ? "Featured Courses"
                     : page === "Saved"
                       ? "Saved Courses"
-                      : "All Courses"}
+                      : track()
+                        ? "Related practice courses"
+                        : "All Courses"}
                 </h2>
               </div>
               {home && (
@@ -512,6 +545,7 @@ function App() {
             )}
           </>
         )}
+        {home && <Paths />}
         {page === "Lesson" && (
           <>
             <button className="link" onClick={() => goto("Courses")}>
@@ -682,18 +716,34 @@ function App() {
           </>
         )}
       </main>
-      <footer className="wrap between">
-        <span>© Avdheyam Sanskrit · Varanasi</span>
-        <button className="link" onClick={() => goto("Admin")}>
-          Admin panel
-        </button>
-        <a
-          href="https://avdheyam-sanskrit-mastry.vercel.app/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Original portal ↗
-        </a>
+      <footer className="wrap siteFoot">
+        <div className="links">
+          <b>Avdheyam Sanskrit</b>
+          <span>वाराणसी, उत्तर प्रदेश</span>
+          <a href="mailto:bhunations@gmail.com">bhunations@gmail.com</a>
+          <a href="tel:+919389917082">+91 9389917082</a>
+        </div>
+        <div className="links">
+          {Object.keys(info)
+            .filter((k) => k !== "Denied")
+            .map((k) => (
+              <a key={k} href={routes[k]}>
+                {info[k]}
+              </a>
+            ))}
+        </div>
+        <div className="links">
+          <a href="/courses?level=UG">शास्त्री / बी.ए.</a>
+          <a href="/courses?level=PG">आचार्य / एम.ए.</a>
+          <a href="/courses?level=UGC_NET">यूजीसी नेट</a>
+          <button onClick={() => goto(session.user ? "Account" : "Signup")}>
+            {session.user ? "मेरा खाता" : "पंजीकरण करें"}
+          </button>
+          <button onClick={() => goto("Admin")}>एडमिन पैनल</button>
+        </div>
+        <div className="creditLine">
+          © {new Date().getFullYear()} Avdheyam · Made by Arya Sumant
+        </div>
       </footer>
       {page !== "Test" && (
         <button
@@ -1187,7 +1237,174 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
     </div>
   );
 }
+function Exam({ quiz, finish, studio }) {
+  const [answers, record] = state({}),
+    [idx, jump] = state(0),
+    [deadline, begin] = state(0),
+    [left, tick] = state(0),
+    [done, complete] = state(false),
+    [review, setReview] = state(null);
+  const qs = quiz.questions,
+    q = qs[idx],
+    attempted = Object.keys(answers).length;
+  const submit = () => {
+    if (done) return;
+    const missed = qs.filter((x, j) => answers[j] !== x.correct);
+    complete(true);
+    finish({
+      title: quiz.title,
+      score: qs.length - missed.length,
+      size: qs.length,
+      missed,
+      date: day(),
+    });
+  };
+  effect(() => {
+    if (!deadline || done) return;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      tick(remaining);
+      if (!remaining) {
+        clearInterval(timer);
+        submit();
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [deadline, done, answers]);
+  if (review) return <Test quiz={review} finish={finish} studio={studio} />;
+  const missed = qs.filter((x, j) => answers[j] !== x.correct);
+  return (
+    <section className="narrow">
+      <button className="link" onClick={studio}>
+        <ArrowLeft /> Quizzes
+      </button>
+      <h2>{quiz.title}</h2>
+      {!deadline ? (
+        <div className="panel">
+          <h3>
+            {qs.length} questions · {quiz.duration} minutes
+          </h3>
+          <p>
+            You can revisit questions before submitting. The test submits
+            automatically when time runs out. Unanswered questions earn no
+            marks. Stay on this page until you finish.
+          </p>
+          <button
+            className="primary"
+            onClick={() => {
+              tick(quiz.duration * 60);
+              begin(Date.now() + quiz.duration * 60000);
+            }}
+          >
+            Start test <Play />
+          </button>
+        </div>
+      ) : done ? (
+        <div className="panel">
+          <div className="eyebrow">{left ? "TEST COMPLETE" : "TIME UP"}</div>
+          <h2>
+            {qs.length - missed.length} / {qs.length} correct
+          </h2>
+          <p>
+            {attempted} attempted · {qs.length - attempted} unanswered ·{" "}
+            {quiz.duration * 60 - left} seconds used
+          </p>
+          {missed.length > 0 && (
+            <button
+              className="secondary"
+              onClick={() =>
+                setReview({ title: quiz.title, questions: missed })
+              }
+            >
+              Retry mistakes
+            </button>
+          )}
+          {qs.map((x, j) => (
+            <div key={j}>
+              <hr />
+              <b>
+                {j + 1}. {x.question}
+              </b>
+              <p>
+                Your answer · {x.options[answers[j]] ?? "Skipped"}
+                <br />
+                Correct answer · {x.options[x.correct]}
+              </p>
+              {x.why}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="panel">
+          <div className="between">
+            <b>
+              Question {idx + 1} / {qs.length}
+            </b>
+            <strong role="timer">
+              {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+            </strong>
+          </div>
+          <progress value={attempted} max={qs.length} />
+          <h3>{q.question}</h3>
+          {q.options.map((o, i) => (
+            <button
+              key={i}
+              className={"answer " + (answers[idx] === i ? "chosen" : "")}
+              aria-pressed={answers[idx] === i}
+              onClick={() => record({ ...answers, [idx]: i })}
+            >
+              {letters[i]}. {o}
+            </button>
+          ))}
+          <div className="row actions">
+            <button disabled={!idx} onClick={() => jump(idx - 1)}>
+              Previous
+            </button>
+            <button
+              disabled={idx === qs.length - 1}
+              onClick={() => jump(idx + 1)}
+            >
+              Next
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Submit " + attempted + " of " + qs.length + " answers?",
+                  )
+                )
+                  submit();
+              }}
+            >
+              Submit test
+            </button>
+          </div>
+          <div className="tabs">
+            {qs.map((_, j) => (
+              <button
+                key={j}
+                aria-current={j === idx}
+                className={answers[j] !== undefined ? "active" : ""}
+                onClick={() => jump(j)}
+              >
+                {j + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 function Test({ quiz, finish, studio }) {
+  return quiz.duration > 0 ? (
+    <Exam {...{ quiz, finish, studio }} />
+  ) : (
+    <Practice {...{ quiz, finish, studio }} />
+  );
+}
+function Practice({ quiz, finish, studio }) {
   const [qs, load] = state(quiz.questions),
     [answers, record] = state([]),
     [i, next] = state(0);
