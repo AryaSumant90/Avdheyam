@@ -1,6 +1,6 @@
 import Analysis, { report } from "./Analysis";
 import { buildQuiz, sizes } from "./quizBatch";
-import { Info, info, Paths, track } from "./Info";
+import { Info, info, Paths, track, tracks } from "./Info";
 import {
   Account,
   Library,
@@ -19,6 +19,8 @@ import React, {
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
+  FileText,
+  GraduationCap,
   Sparkles,
   ArrowRight,
   ChevronDown,
@@ -136,7 +138,7 @@ function Welcome({ enter }) {
           ही शत्रु) की तरह होता है।
         </p>
         <div className="credit">
-          <strong>हेमन्त</strong>
+          <strong>हेमन्तः</strong>
           <span>छात्र, काशी हिन्दू विश्वविद्यालय</span>
         </div>
         <button className="primary" onClick={enter}>
@@ -471,6 +473,28 @@ function App() {
         </section>
       )}
       <main className="wrap">
+        {home && (
+          <>
+            <div className="homePaths"><Paths /></div>
+            <section className="homeResources" lang="hi">
+              <h2>अध्ययन सामग्री एवं परीक्षा अभ्यास</h2>
+              <div className="grid">
+                {[
+                  [BookOpen, "ऑनलाइन पाठ्यक्रम", "उपलब्ध वीडियो, लाइव कक्षाएँ और नोट्स", "Courses"],
+                  [FileText, "पिछले वर्षों के प्रश्नपत्र", "परीक्षा एवं वर्ष के अनुसार प्रश्नपत्र", "PYQs"],
+                  [GraduationCap, "मॉक टेस्ट एवं प्रश्नोत्तरी", "विषयवार अभ्यास परीक्षाएँ", "Quizzes"],
+                ].map(([Icon, title, description, destination]) => (
+                  <button key={destination} className="panel resourceCard" onClick={() => goto(destination)}>
+                    <Icon />
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                    <span className="link">देखें <ArrowRight /></span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
         {info[page] && <Info {...{ page, goto }} />}
         {page === "Courses" && <Paths compact />}
         {page === "Admin" && session.user && !staff && (
@@ -504,7 +528,7 @@ function App() {
                 </div>
                 <h2>
                   {home
-                    ? "Featured Courses"
+                    ? "Free study lessons"
                     : page === "Saved"
                       ? "Saved Courses"
                       : track()
@@ -589,7 +613,20 @@ function App() {
             )}
           </>
         )}
-        {home && <Paths />}
+        {home && (
+          <section className="panel homeFounder" lang="hi">
+            <img src="/hemant-saini.webp" alt="हेमन्तः" width="719" height="1280" loading="lazy" />
+            <div>
+              <small>संस्थापक एवं मार्गदर्शक</small>
+              <h2>हेमन्तः</h2>
+              <p>छात्र, संस्कृत विभाग, काशी हिन्दू विश्वविद्यालय। संस्कृत में यूजीसी नेट एवं जेआरएफ उत्तीर्ण।</p>
+              <div className="row actions">
+                <button className="primary" onClick={() => goto("About")}>संस्थान का परिचय <ArrowRight /></button>
+                <button className="secondary" onClick={() => goto("Contact")}>सम्पर्क करें</button>
+              </div>
+            </div>
+          </section>
+        )}
         {page === "Lesson" && (
           <>
             <button className="link" onClick={() => goto("Courses")}>
@@ -810,9 +847,9 @@ function App() {
             ))}
         </div>
         <div className="links">
-          <a href="/courses?level=UG">शास्त्री / बी.ए.</a>
-          <a href="/courses?level=PG">आचार्य / एम.ए.</a>
-          <a href="/courses?level=UGC_NET">यूजीसी नेट</a>
+          {tracks.map(([key, title]) => (
+            <a key={key} href={"/courses?level=" + key}>{title}</a>
+          ))}
           <button onClick={() => goto(session.user ? "Account" : "Signup")}>
             {session.user ? "मेरा खाता" : "पंजीकरण करें"}
           </button>
