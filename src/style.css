@@ -1245,3 +1245,235 @@ article,
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
 }
+
+.themeToggle {
+  flex-shrink: 0;
+}
+.welcomeThemeToggle {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #e8dfd1;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.88);
+  color: #102e50;
+  font: 600 14px "DM Sans Variable", sans-serif;
+  box-shadow: 0 4px 16px #102e5018;
+}
+.welcomeThemeToggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --gold: #efb66e;
+  --cream: #182230;
+  --line: #354458;
+  --glass-surface: rgba(24, 34, 48, 0.88);
+  --glass-edge: rgba(148, 163, 184, 0.24);
+  color: #e7edf5;
+  background:
+    radial-gradient(ellipse 48rem 34rem at 5% 15%, #ad7a3818, transparent 72%),
+    radial-gradient(ellipse 42rem 38rem at 100% 58%, #6087a20c, transparent 72%),
+    #101722;
+}
+html[data-theme="dark"] body {
+  background: #101722;
+  color: #e7edf5;
+}
+html[data-theme="dark"] p,
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .quizCard > p,
+html[data-theme="dark"] .quizFacts {
+  color: #b9c4d2;
+}
+html[data-theme="dark"] header {
+  background: #141e2a;
+  border-color: #354458;
+}
+html[data-theme="dark"] .siteHeader {
+  background: rgba(20, 30, 42, 0.9);
+  border-top-color: #ba772e;
+  border-bottom-color: rgba(100, 116, 139, 0.48);
+  box-shadow: 0 8px 28px #0005;
+}
+html[data-theme="dark"] .siteHeader .headerNav.show {
+  background: rgba(20, 30, 42, 0.96);
+  border-color: var(--glass-edge);
+}
+html[data-theme="dark"] .siteHeader .headerWordmark > span,
+html[data-theme="dark"] .siteHeader .headerNav button,
+html[data-theme="dark"] .siteHeader .headerIcon,
+html[data-theme="dark"] .carouselArrow {
+  color: #e7edf5;
+}
+html[data-theme="dark"] .siteHeader .headerNav button:hover,
+html[data-theme="dark"] .siteHeader .headerNav button.on,
+html[data-theme="dark"] .siteHeader .headerIcon:hover {
+  background: #2a3747;
+  color: #f0bd7e;
+}
+html[data-theme="dark"] .siteHeader .headerIcon {
+  background: #1b2735;
+  border-color: #3b4a5d;
+}
+html[data-theme="dark"] .siteHeader .headerLogin {
+  background: #c17a37;
+  color: #171d26;
+}
+html[data-theme="dark"] .siteHeader .headerAccount strong {
+  background: #c17a37;
+  color: #171d26;
+}
+html[data-theme="dark"] .siteHeader .headerBrand img {
+  outline-color: #ba8e58;
+}
+html[data-theme="dark"] .hero {
+  background: #151f2b;
+  border-color: #354458;
+}
+html[data-theme="dark"] .hero:after {
+  background: linear-gradient(
+    95deg,
+    #111a26f7 5%,
+    #111a26e0 38%,
+    #111a2670 70%,
+    transparent 100%
+  );
+}
+html[data-theme="dark"] .hero p {
+  color: #c3ccd8;
+}
+html[data-theme="dark"] .hero em,
+html[data-theme="dark"] .link,
+html[data-theme="dark"] .accent,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .kicker {
+  color: #efb66e;
+}
+html[data-theme="dark"] .secondary,
+html[data-theme="dark"] .carouselArrow,
+html[data-theme="dark"] .quizCardActions .secondary {
+  background: #263446;
+  border-color: #8f6841;
+  color: #f2c58f;
+}
+html[data-theme="dark"] .secondary:hover,
+html[data-theme="dark"] .selected,
+html[data-theme="dark"] .item:hover {
+  background: #2a3747;
+}
+html[data-theme="dark"] .daily,
+html[data-theme="dark"] .dock {
+  background: rgba(35, 46, 60, 0.9);
+  border-color: var(--glass-edge);
+}
+html[data-theme="dark"] input:not([hidden], [type="radio"]),
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  background: #141e2a;
+  border-color: #46566a;
+  color: #e7edf5;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #95a3b5;
+}
+html[data-theme="dark"] .answer.right {
+  background: #173b32;
+  color: #a7e4c8;
+}
+html[data-theme="dark"] .answer.wrong,
+html[data-theme="dark"] [role="alert"] {
+  background: #452b2b;
+  color: #ffc0b5;
+}
+html[data-theme="dark"] .welcome {
+  background: #101722;
+  color: #f0e8db;
+}
+html[data-theme="dark"] .welcome:before {
+  opacity: 0.28;
+}
+html[data-theme="dark"] .welcome:after {
+  background:
+    radial-gradient(
+      ellipse 58% 105% at center,
+      #111a26ed 26%,
+      #111a26d9 53%,
+      #111a269c 75%,
+      #111a2660 100%
+    ),
+    linear-gradient(90deg, #111a2670, #111a2630);
+}
+html[data-theme="dark"] .welcomeBrand,
+html[data-theme="dark"] .welcome p,
+html[data-theme="dark"] .welcome p b,
+html[data-theme="dark"] .credit strong,
+html[data-theme="dark"] .teacherLink {
+  color: #efc895;
+}
+html[data-theme="dark"] .welcomeThemeToggle {
+  background: rgba(24, 34, 48, 0.9);
+  border-color: #46566a;
+  color: #f0c58f;
+}
+html[data-theme="dark"] .authPage,
+html[data-theme="dark"] .featureBar,
+html[data-theme="dark"] .featureRow {
+  background: #182230;
+  border-color: #354458;
+}
+html[data-theme="dark"] .authArt {
+  background:
+    linear-gradient(#162231dd 0%, #16223140 65%),
+    url(/hero.webp) center/cover;
+}
+html[data-theme="dark"] .notice {
+  background: #3b3024;
+  color: #f2cd9d;
+}
+html[data-theme="dark"] .quizCard {
+  background: linear-gradient(145deg, #1b2735 0%, #1a2532 68%, #2a2d32 100%);
+  border-color: #3b4a5d;
+}
+html[data-theme="dark"] .quizCategory {
+  background: #473522;
+  color: #f0c58f;
+}
+html[data-theme="dark"] .quizStatus {
+  background: #193c32;
+  color: #a7e4c8;
+}
+html[data-theme="dark"] .quizStatus.staffStatus {
+  background: #423821;
+  color: #f0d58e;
+}
+html[data-theme="dark"] .tabs button,
+html[data-theme="dark"] .publishing,
+html[data-theme="dark"] .featureManager [role="status"]:not(:empty) {
+  background: #263446;
+  color: #e7edf5;
+}
+html[data-theme="dark"] .quizFacts strong,
+html[data-theme="dark"] .featureManager small {
+  color: #efbd80;
+}
+html[data-theme="dark"] .checkoutNote {
+  color: #d4bb97;
+}
+
+@media (max-width: 650px) {
+  .welcomeThemeToggle {
+    top: 12px;
+    right: 12px;
+    padding: 9px 11px;
+  }
+}

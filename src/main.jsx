@@ -49,6 +49,8 @@ import {
   Plus,
   Save,
   Play,
+  Moon,
+  Sun,
 } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/playfair-display/wght.css";
@@ -58,6 +60,13 @@ import { courses, bank } from "./content";
 import "./style.css";
 const pages = ["Home", "Courses", "Quiz Studio", "My Progress"];
 const day = () => new Date().toLocaleDateString("sv-SE");
+const savedTheme = () => {
+  try {
+    const saved = localStorage.getItem("avdheyam-theme");
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {}
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
 const levels = ["Beginner", "Intermediate", "Advanced"];
 const all = courses.flatMap((c) => c.lessons);
 const letters = "ABCD";
@@ -103,7 +112,7 @@ const units =
         (v) => v.segment,
       )
     : [shloka];
-function Welcome({ enter }) {
+function Welcome({ enter, theme, toggleTheme }) {
   const [index, advance] = state(() =>
     matchMedia("(prefers-reduced-motion: reduce)").matches ? units.length : 0,
   );
@@ -118,6 +127,15 @@ function Welcome({ enter }) {
   }, [index, typing]);
   return (
     <section className="welcome" lang="hi">
+      <button
+        className="themeToggle welcomeThemeToggle"
+        type="button"
+        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+        onClick={toggleTheme}
+      >
+        {theme === "dark" ? <Sun /> : <Moon />}
+        <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+      </button>
       <div className="invitation">
         <div className="seal">
           <img src="/logo.webp" alt="अवधेयं संस्कृतम् का प्रतीक चिह्न" />
@@ -160,7 +178,7 @@ function Welcome({ enter }) {
 }
 function App() {
   const [welcome, showWelcome] = state(() => initial() === "Home");
-
+  const [theme, setTheme] = state(savedTheme);
 
   const [session, sessionSet] = state({}),
     [profile, keySet] = state("");
@@ -194,6 +212,17 @@ function App() {
     [filter, search] = state(""),
     [level, setLevel] = state("All"),
     [error, warn] = state("");
+  effect(() => {
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#101722" : "#fffaf0");
+    try {
+      localStorage.setItem("avdheyam-theme", theme);
+    } catch {}
+  }, [theme]);
+  const toggleTheme = () =>
+    setTheme((current) => (current === "dark" ? "light" : "dark"));
   effect(() => {
     fetch("/api/agent")
       .then((r) => r.json())
@@ -367,6 +396,8 @@ function App() {
   if (home && welcome)
     return (
       <Welcome
+        theme={theme}
+        toggleTheme={toggleTheme}
         enter={() => {
           showWelcome(false);
           window.scrollTo(0, 0);
@@ -427,6 +458,15 @@ function App() {
                 Log in <ArrowRight aria-hidden="true" />
               </button>
             )}
+            <button
+              className="headerIcon themeToggle"
+              type="button"
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              onClick={toggleTheme}
+            >
+              {theme === "dark" ? <Sun /> : <Moon />}
+            </button>
             <button className="headerIcon headerMenu" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} aria-controls="site-navigation" onClick={() => toggle(!menu)}>
               {menu ? <X /> : <Menu />}
             </button>
