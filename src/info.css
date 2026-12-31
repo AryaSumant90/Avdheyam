@@ -344,3 +344,552 @@
 .adminLibraryActions { margin:0 0 18px; }
 .adminLibraryActions a, .resourceTitle a, .adminTitle a, .record .primary { text-decoration:none; }
 .resourceTitle { flex-wrap:wrap; }
+
+.accountDashboard {
+  display: grid;
+  gap: 22px;
+  max-width: 1040px;
+  margin: 0 auto 48px;
+}
+.accountHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid #ead9c0;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #fff9ed, #fff 72%);
+  box-shadow: 0 8px 24px #102e500d;
+}
+.accountIdentity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.accountAvatar {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  flex: 0 0 62px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #ffdfaa;
+  font-size: 25px;
+  font-weight: 750;
+}
+.accountIdentity .eyebrow {
+  margin-bottom: 7px;
+}
+.accountIdentity h2 {
+  margin: 0;
+  font-size: clamp(27px, 3vw, 38px);
+}
+.accountIdentity p {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.accountActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.accountActions button {
+  min-height: 42px;
+}
+.accountLogout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: #87431d;
+}
+.accountLogout svg {
+  width: 18px;
+}
+.accountSection {
+  min-width: 0;
+  padding: clamp(18px, 2.5vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 20px #102e5009;
+}
+.accountSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.accountSectionHeader .eyebrow {
+  margin-bottom: 4px;
+}
+.accountSectionHeader h3 {
+  margin: 0;
+  font-size: 25px;
+}
+.accountSectionHeader p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.accountSectionHeader > a {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+.accountLoading {
+  margin: 0;
+  padding: 14px 0;
+}
+.accountEmpty {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px;
+  border: 1px solid #efe1cd;
+  border-radius: 14px;
+  background: #fffaf1;
+}
+.accountEmptyIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  background: #f6e8d2;
+  color: #98501c;
+}
+.accountEmptyIcon svg {
+  width: 21px;
+}
+.accountEmpty b,
+.accountEnrollmentTitle {
+  color: var(--navy);
+  font-weight: 700;
+}
+.accountEmpty p {
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+.accountEnrollmentList,
+.purchaseList {
+  display: grid;
+  gap: 10px;
+}
+.accountEnrollment {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.accountEnrollment:hover {
+  border-color: #c99558;
+  background: #fffaf1;
+}
+.accountEnrollment > svg {
+  margin-left: auto;
+  color: var(--gold);
+}
+.accountEnrollmentTitle {
+  overflow-wrap: anywhere;
+}
+.accountQuickLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.accountQuickLinks a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #ead9c0;
+  border-radius: 13px;
+  background: #fffdf8;
+  color: var(--navy);
+  text-decoration: none;
+}
+.accountQuickLinks a > svg:first-child {
+  color: #a65b22;
+}
+.accountQuickLinks a > svg:last-child {
+  width: 18px;
+  margin-left: auto;
+}
+.accountQuickLinks span {
+  display: grid;
+  gap: 3px;
+}
+.accountQuickLinks small {
+  color: #6b7783;
+  font: inherit;
+  font-size: 12px;
+}
+.purchaseEntry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.purchasePending {
+  border-color: #efd8b5;
+  background: #fffaf1;
+}
+.purchaseEntryInfo {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.purchaseEntryInfo b,
+.purchaseEntryInfo p {
+  overflow-wrap: anywhere;
+}
+.purchaseEntryInfo p {
+  margin: 0;
+  color: #687584;
+  font-size: 13px;
+}
+.purchaseStatus {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fff0d4;
+  color: #80501f;
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.purchasePaid {
+  background: #e8f5ec;
+  color: #236247;
+}
+
+.adminWorkspace {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.adminTitle {
+  align-items: center;
+  gap: 20px;
+  margin: 0;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #ead9c0;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #fff9ed, #fff 72%);
+  box-shadow: 0 8px 24px #102e500d;
+}
+.adminTitle h2 {
+  margin: 7px 0 5px;
+}
+.adminTitle p {
+  max-width: 620px;
+  margin: 0;
+  font-size: 14px;
+}
+.adminTitle > .primary {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+.adminMetrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.adminMetrics .adminMetric {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 18px 20px;
+  border-color: #e9ddcb;
+  background: #fffdf9;
+}
+.adminMetric > span {
+  color: #687584;
+  font-size: 13px;
+  font-weight: 650;
+}
+.adminMetric > strong {
+  color: var(--navy);
+  font-size: 28px;
+}
+.adminMetric > small {
+  color: #8a9299;
+  font: inherit;
+  font-size: 11px;
+}
+.adminBrowseTools {
+  margin: 0;
+  padding: clamp(18px, 2.5vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 20px #102e5009;
+}
+.adminSectionIntro {
+  margin-bottom: 17px;
+}
+.adminSectionIntro .eyebrow {
+  margin-bottom: 5px;
+}
+.adminSectionIntro h3 {
+  margin: 0;
+  font-size: 25px;
+}
+.adminSectionIntro p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.adminToolsGrid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.adminQuickCard {
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px;
+  border-color: #eadfce;
+  background: #fffdf9;
+  box-shadow: none;
+}
+.adminQuickCard b {
+  color: var(--navy);
+  font-size: 17px;
+}
+.adminQuickCard p {
+  margin: 5px 0 0;
+  color: #687584;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.adminQuickActions {
+  display: grid;
+  gap: 8px;
+}
+.adminActionPrimary,
+.adminActionSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.adminActionPrimary {
+  background: var(--navy);
+  color: white;
+}
+.adminActionPrimary:hover {
+  background: #19456f;
+  color: white;
+}
+.adminActionPrimary svg {
+  width: 16px;
+  height: 16px;
+}
+.adminActionSecondary {
+  justify-content: center;
+  border-color: #e4d4bd;
+  background: #fff8ed;
+  color: #874819;
+}
+.adminActionSecondary:hover {
+  border-color: #c99558;
+  color: #713b14;
+}
+.adminTabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0;
+  padding: 7px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffdf8;
+  scrollbar-width: thin;
+}
+.adminTabs button,
+.adminTabs button.active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: transparent;
+  color: #4d5b6a;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.adminTabs button.active {
+  background: var(--navy);
+  color: white;
+}
+.adminTabCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f2e7d7;
+  color: #76451f;
+  font-size: 11px;
+}
+.adminTabs button.active .adminTabCount {
+  background: #ffffff24;
+  color: white;
+}
+.adminLoading {
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff8ed;
+}
+.adminRecordsHeading {
+  margin-bottom: 10px;
+}
+.adminRecordsHeading .eyebrow {
+  margin-bottom: 4px;
+}
+.adminRecordsHeading h3 {
+  margin: 0;
+  font-size: 22px;
+}
+.adminRecordsHeading p {
+  margin: 3px 0 0;
+  color: #687584;
+  font-size: 13px;
+}
+.adminFilters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.adminFilters input {
+  margin: 0;
+}
+.adminRecordsPanel {
+  padding: 8px 20px;
+}
+.adminRecord {
+  gap: 16px;
+  padding: 17px 4px;
+}
+.adminRecordInfo {
+  min-width: 0;
+}
+.adminRecordInfo b {
+  color: var(--navy);
+  font-size: 15px;
+}
+.adminRecordInfo p {
+  overflow-wrap: anywhere;
+}
+.adminRecord > .row {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .accountDashboard {
+    gap: 16px;
+  }
+  .accountHero {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .accountActions {
+    justify-content: flex-start;
+  }
+  .accountSectionHeader {
+    align-items: flex-start;
+  }
+  .accountSectionHeader > a {
+    white-space: nowrap;
+  }
+  .accountQuickLinks {
+    grid-template-columns: 1fr;
+  }
+  .adminWorkspace {
+    gap: 16px;
+  }
+  .adminTitle {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .adminTitle > .primary {
+    width: 100%;
+  }
+  .adminMetrics {
+    grid-template-columns: 1fr;
+  }
+  .adminFilters {
+    grid-template-columns: 1fr;
+  }
+  .adminFilters > * {
+    width: 100%;
+  }
+  .adminRecord {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .adminRecord > .row {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .accountIdentity {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .accountAvatar {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    font-size: 20px;
+  }
+  .accountActions > button {
+    flex: 1 1 auto;
+  }
+  .accountSectionHeader {
+    flex-direction: column;
+  }
+  .accountSectionHeader > a {
+    width: 100%;
+  }
+  .purchaseEntry {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .purchaseEntry > button {
+    width: 100%;
+  }
+}

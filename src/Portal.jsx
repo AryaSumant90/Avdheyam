@@ -145,25 +145,71 @@ function Enrollments({ user }) {
       .catch((e) => warn(e.message));
   }, [user._id]);
   return (
-    <>
-      <h3>My enrolled courses</h3>
+    <section className="accountSection">
+      <div className="accountSectionHeader">
+        <div>
+          <div className="eyebrow">YOUR LEARNING</div>
+          <h3>My courses</h3>
+          <p>Continue where you left off.</p>
+        </div>
+        <a className="secondary" href="/courses">
+          Browse courses <ArrowRight />
+        </a>
+      </div>
       <ErrorBox msg={error} />
-      {list?.length === 0 && (
-        <p>
-          No courses yet. <a href="/courses">Browse courses</a>
-        </p>
+      {list === null && !error && (
+        <p className="accountLoading">Loading your courses…</p>
       )}
-      {list?.map((o) => (
-        <a key={o._id} className="item between" href={"/courses/" + o._id}>
-          {o.title}
+      {list?.length === 0 && (
+        <div className="accountEmpty">
+          <span className="accountEmptyIcon">
+            <BookOpen />
+          </span>
+          <div>
+            <b>No enrolled courses yet</b>
+            <p>Explore the course library to find your next class.</p>
+            <a className="link" href="/courses">
+              Browse courses <ArrowRight />
+            </a>
+          </div>
+        </div>
+      )}
+      {!!list?.length && (
+        <div className="accountEnrollmentList">
+          {list.map((o) => (
+            <a
+              key={o._id}
+              className="accountEnrollment"
+              href={"/courses/" + o._id}
+            >
+              <span className="accountEmptyIcon">
+                <BookOpen />
+              </span>
+              <span className="accountEnrollmentTitle">{o.title}</span>
+              <ArrowRight />
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="accountQuickLinks">
+        <a href="/pyq">
+          <FileText />
+          <span>
+            <b>Previous year papers</b>
+            <small>Browse exam papers</small>
+          </span>
           <ArrowRight />
         </a>
-      ))}
-      <div className="reach">
-        <a href="/pyq">Previous year papers</a>
-        <a href="/quizzes">Mock tests</a>
+        <a href="/quizzes">
+          <ShieldCheck />
+          <span>
+            <b>Mock tests</b>
+            <small>Practice with quizzes</small>
+          </span>
+          <ArrowRight />
+        </a>
       </div>
-    </>
+    </section>
   );
 }
 export function Account({ session, goto, page, refresh }) {
@@ -241,11 +287,21 @@ export function Account({ session, goto, page, refresh }) {
   }, [page, session.google, u?._id]);
   if (u)
     return (
-      <div className="narrow">
-        <div className="eyebrow">{u.role} ACCOUNT</div>
-        <h2>{u.name}</h2>
-        <p>{u.email}</p>
-        <div className="row actions">
+      <div className="accountDashboard">
+        <section className="accountHero">
+          <div className="accountIdentity">
+            <span className="accountAvatar" aria-hidden="true">
+              {Array.from(u.name || "S")[0].toUpperCase()}
+            </span>
+            <div>
+              <div className="eyebrow">
+                {roles(u) ? "ADMIN ACCOUNT" : "STUDENT ACCOUNT"}
+              </div>
+              <h2>{u.name}</h2>
+              <p>{u.email}</p>
+            </div>
+          </div>
+          <div className="accountActions">
           {roles(u) && (
             <button className="primary" onClick={() => goto("Admin")}>
               <ShieldCheck />
@@ -253,48 +309,102 @@ export function Account({ session, goto, page, refresh }) {
             </button>
           )}
           <button className="secondary" onClick={() => goto("Courses")}>
-            My courses
+            Browse courses
           </button>
           <button className="secondary" onClick={() => goto("Quizzes")}>
-            Quizzes
+            Browse quizzes
           </button>
           <button
-            className="link"
+            className="accountLogout"
             disabled={busy}
             onClick={() => submit("logout")}
           >
             <LogOut />
             Log out
           </button>
-        </div>
+          </div>
+        </section>
         <Enrollments user={u} />
-        <h3>Purchases</h3>
-        <ErrorBox msg={error} />
-        {receipts && !(receipts.payments.length + receipts.pending.length) && (
-          <Empty />
-        )}
-        {receipts?.pending.map((o) => (
-          <div key={o._id} className="item between">
-            {o.title} · ₹{o.amount / 100}
-            <button
-              className="link"
-              disabled={busy}
-              onClick={async () => {
-                await submit("reconcile", { razorpay_order_id: o._id });
-                request("receipts")
-                  .then(set)
-                  .catch((e) => say(e.message));
-              }}
-            >
-              Check payment
-            </button>
+        <section className="accountSection">
+          <div className="accountSectionHeader">
+            <div>
+              <div className="eyebrow">ORDERS & RECEIPTS</div>
+              <h3>Purchases</h3>
+              <p>Payment status and your completed orders.</p>
+            </div>
+            <a className="secondary" href="/quizzes">
+              Browse quizzes <ArrowRight />
+            </a>
           </div>
-        ))}
-        {receipts?.payments.map((o) => (
-          <div key={o._id} className="item">
-            {date(o.createdAt)} · ₹{o.amount / 100} · {o.paymentId}
-          </div>
-        ))}
+          <ErrorBox msg={error} />
+          {!receipts && !error && (
+            <p className="accountLoading">Loading your purchases…</p>
+          )}
+          {receipts &&
+            !(receipts.payments.length + receipts.pending.length) && (
+              <div className="accountEmpty">
+                <span className="accountEmptyIcon">
+                  <ShieldCheck />
+                </span>
+                <div>
+                  <b>No purchases yet</b>
+                  <p>Your paid courses and quizzes will appear here.</p>
+                  <a className="link" href="/quizzes">
+                    Explore quizzes <ArrowRight />
+                  </a>
+                </div>
+              </div>
+            )}
+          {!!receipts?.pending.length && (
+            <div className="purchaseList">
+              {receipts.pending.map((o) => (
+                <div key={o._id} className="purchaseEntry purchasePending">
+                  <div className="purchaseEntryInfo">
+                    <span className="purchaseStatus">Payment pending</span>
+                    <b>{o.title}</b>
+                    <p>₹{o.amount / 100} · Order awaiting confirmation</p>
+                  </div>
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={async () => {
+                      wait(true);
+                      say("");
+                      try {
+                        await request("reconcile", {
+                          razorpay_order_id: o._id,
+                        });
+                        set(await request("receipts"));
+                      } catch (e) {
+                        say(e.message);
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    Check payment
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {!!receipts?.payments.length && (
+            <div className="purchaseList">
+              {receipts.payments.map((o) => (
+                <div key={o._id} className="purchaseEntry">
+                  <div className="purchaseEntryInfo">
+                    <span className="purchaseStatus purchasePaid">Paid</span>
+                    <b>Successful purchase</b>
+                    <p>
+                      {date(o.createdAt)} · ₹{o.amount / 100} · Payment ID{" "}
+                      {o.paymentId}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     );
   return (
@@ -1116,11 +1226,16 @@ export function Admin({ session, studio, editor, goto }) {
     );
   if (admin && initialSection==="featured") return <FeaturedAdmin request={request} readFile={fileBase64} safe={safe}/>;
   return (
-    <>
+    <section className="adminWorkspace">
       <div className="between adminTitle">
         <div>
-          <div className="eyebrow">{session.user.role} WORKSPACE</div>
+          <div className="eyebrow">ADMIN WORKSPACE</div>
           <h2>{context ? context.label + " · Admin" : "Admin panel"}</h2>
+          <p>
+            {context
+              ? "Review and manage " + context.label.toLowerCase() + "."
+              : "Manage courses, quizzes, learning resources and payments from one place."}
+          </p>
           {context && <a className="link" href="/admin">← All admin tools</a>}
         </div>
         {admin && (
@@ -1130,26 +1245,8 @@ export function Admin({ session, studio, editor, goto }) {
           </button>
         )}
       </div>
-      {!params.get("section") && !d && (
-        <section className="adminBrowseTools" aria-label="Manage Browse sections">
-          <h3>Browse · Admin tools</h3>
-          <div className="browseGrid">
-            {admin && <div className="panel adminQuickCard">
-              <b>Featured Courses</b>
-              <a className="link" href="/admin?section=featured">Choose courses & upload banners <ArrowRight /></a>
-            </div>}
-            {adminTools.filter((t) => !t.adminOnly || admin).map((t) => (
-              <div className="panel adminQuickCard" key={t.label}>
-                <b>{t.label}</b>
-                <a className="link" href={adminToolUrl(t, true)}>{t.action} <ArrowRight /></a>
-                <a className="link" href={adminToolUrl(t)}>Manage records</a>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
       {admin && data?.users && !params.get("section") && (
-        <div className="grid metrics">
+        <div className="grid metrics adminMetrics">
           {[
             ["Students", data.users.filter((x) => x.role === "student").length],
             ["Teachers", data.users.filter((x) => x.role === "teacher").length],
@@ -1162,20 +1259,79 @@ export function Admin({ session, studio, editor, goto }) {
                 ).toLocaleString("en-IN"),
             ],
           ].map(([k, v]) => (
-            <div className="panel" key={k}>
-              {k}
-              <h3>{v}</h3>
+            <div className="panel adminMetric" key={k}>
+              <span>{k}</span>
+              <strong>{v}</strong>
+              <small>Latest 500 records</small>
             </div>
           ))}
         </div>
       )}
-      {admin && data?.users && !params.get("section") && (
-        <p>Summary of the latest 500 users and payments.</p>
+      {!params.get("section") && !d && (
+        <section className="adminBrowseTools" aria-label="Admin quick actions">
+          <div className="adminSectionIntro">
+            <div className="eyebrow">GET STARTED</div>
+            <h3>Quick actions</h3>
+            <p>Choose a section, then add something new or manage what is already there.</p>
+          </div>
+          <div className="browseGrid adminToolsGrid">
+            {admin && (
+              <div className="panel adminQuickCard featuredAdminQuickCard">
+                <div>
+                  <b>Featured Courses</b>
+                  <p>Choose homepage courses and update their banners.</p>
+                </div>
+                <a
+                  className="adminActionPrimary"
+                  href="/admin?section=featured"
+                >
+                  Manage featured courses <ArrowRight />
+                </a>
+              </div>
+            )}
+            {adminTools
+              .filter((t) => !t.adminOnly || admin)
+              .map((t) => (
+                <div className="panel adminQuickCard" key={t.label}>
+                  <div>
+                    <b>{t.label}</b>
+                    <p>{t.action} or review existing records.</p>
+                  </div>
+                  <div className="adminQuickActions">
+                    <a
+                      className="adminActionPrimary"
+                      href={adminToolUrl(t, true)}
+                    >
+                      {t.action} <ArrowRight />
+                    </a>
+                    <a
+                      className="adminActionSecondary"
+                      href={adminToolUrl(t)}
+                    >
+                      Manage records
+                    </a>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
       )}
-      <div className="tabs">
+      {!data && !msg && (
+        <p className="adminLoading" role="status">
+          Loading admin records…
+        </p>
+      )}
+      <div
+        className="tabs adminTabs"
+        role="tablist"
+        aria-label="Admin sections"
+      >
         {Object.keys(data || {}).map((k) => (
           <button
             className={k === kind ? "active" : ""}
+            role="tab"
+            aria-selected={k === kind}
+            aria-current={k === kind ? "true" : undefined}
             key={k}
             onClick={() => {
               tab(k);
@@ -1185,7 +1341,8 @@ export function Admin({ session, studio, editor, goto }) {
               say("");
             }}
           >
-            {titles[k]} · {data[k].length}
+            <span>{titles[k]}</span>
+            <span className="adminTabCount">{data[k].length}</span>
           </button>
         ))}
       </div>
@@ -1213,7 +1370,14 @@ export function Admin({ session, studio, editor, goto }) {
       ) : (
         data && (
           <>
-            <div className="between filters">
+            <div className="adminRecordsHeading">
+              <div>
+                <div className="eyebrow">RECORDS</div>
+                <h3>{titles[kind]}</h3>
+                <p>{items.length} {items.length === 1 ? "record" : "records"}</p>
+              </div>
+            </div>
+            <div className="between filters adminFilters">
               {kind === "users" && (
                 <select
                   aria-label="User role"
@@ -1241,11 +1405,11 @@ export function Admin({ session, studio, editor, goto }) {
                 </button>
               )}
             </div>
-            <div className="panel">
+            <div className="panel adminRecordsPanel">
               {!items.length && <Empty />}
               {items.map((o) => (
-                <div key={o._id} className="between record">
-                  <div>
+                <div key={o._id} className="between record adminRecord">
+                  <div className="adminRecordInfo">
                     <b>{o.title || o.name || o.email}</b>
                     <p>
                       {kind === "users"
@@ -1321,7 +1485,7 @@ export function Admin({ session, studio, editor, goto }) {
           </>
         )
       )}
-    </>
+    </section>
   );
 }
 export function Publish({ draft, ok, goto }) {

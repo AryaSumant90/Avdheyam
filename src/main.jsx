@@ -967,12 +967,9 @@ function Studio({ api, editor, start, db, update }) {
     [count, num] = state(5),
     [level, set] = state("Beginner"),
     [language, lang] = state("English"),
-    [subject, pick] = state("all"),
     [busy, wait] = state(""),
     [msg, say] = state("");
-  const c = courses[subject];
-  const [bankCount, setBankCount] = state(5),
-    [partial, saveBatch] = state(null);
+  const [partial, saveBatch] = state(null);
   const controller = React.useRef(null);
   effect(() => () => controller.current?.abort(), []);
   const settings = {
@@ -1093,20 +1090,31 @@ function Studio({ api, editor, start, db, update }) {
           <p>
             {api.enabled
               ? "Generating sends your topic and notes to the configured AI provider. Review each answer."
-              : "AI setup pending. Use the course bank or create a quiz manually."}
+              : "AI setup pending. You can still create a quiz manually."}
           </p>
           {msg && <p role="alert">{msg}</p>}
-          <button
-            className="primary"
-            disabled={!!busy || !api.enabled || !(topic + notes).trim()}
-            onClick={generate}
-          >
-            <Sparkles />
-            {busy ||
-              (saved?.questions.length
-                ? "Resume generation"
-                : "Generate & autofill")}
-          </button>
+          <div className="row actions studioActions">
+            <button
+              className="primary"
+              disabled={!!busy || !api.enabled || !(topic + notes).trim()}
+              onClick={generate}
+            >
+              <Sparkles />
+              {busy ||
+                (saved?.questions.length
+                  ? "Resume generation"
+                  : "Generate & autofill")}
+            </button>
+            <button
+              className="secondary"
+              disabled={!!busy}
+              onClick={() =>
+                editor({ title: "My quiz", questions: [blank()] })
+              }
+            >
+              <Plus /> Build manually
+            </button>
+          </div>
           {busy === "Generating…" && (
             <button
               className="link"
@@ -1124,60 +1132,6 @@ function Studio({ api, editor, start, db, update }) {
           )}
         </div>
         <div>
-          <div className="panel">
-            <h3>Course bank</h3>
-            <p>
-              Mixed practice includes up to 100 questions. Single courses offer
-              up to 15.
-            </p>
-            <label>
-              Subject
-              <select
-                value={subject}
-                onChange={(e) => {
-                  pick(e.target.value);
-                  if (e.target.value !== "all" && bankCount > 15)
-                    setBankCount(15);
-                }}
-              >
-                <option value="all">Mixed practice</option>
-                {courses.map((c) => (
-                  <option key={c.i} value={c.i}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Questions
-              <select
-                value={bankCount}
-                onChange={(e) => setBankCount(+e.target.value)}
-              >
-                {(c ? [5, 10, 15] : sizes).map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="primary"
-              onClick={() =>
-                editor({
-                  title: c?.title || "Mixed practice",
-                  questions: bank(c?.lessons || all, bankCount),
-                })
-              }
-            >
-              Auto-fill quiz <ArrowRight />
-            </button>
-            <br />
-            <button
-              className="link"
-              onClick={() => editor({ title: "My quiz", questions: [blank()] })}
-            >
-              <Plus /> Build manually
-            </button>
-          </div>
           <div className="panel">
             <h3>Saved quizzes</h3>
             {!db.tests.length && <p>Quizzes you save will appear here.</p>}
