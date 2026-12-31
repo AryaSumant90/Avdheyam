@@ -1,3 +1,4 @@
+import {Highlights} from "./Shelves";
 import { bank, courses as studyCourses } from "./content.js";
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import {
@@ -394,35 +395,10 @@ function useCatalog(session) {
   }, [session.configured]);
   return { data, error };
 }
-export function FeaturedCatalog({ session }) {
+export function FeaturedCatalog({ session,...props }) {
   const { data } = useCatalog(session);
-  if (!data?.courses?.length) return null;
-  return (
-    <section className="homeCatalog">
-      <div className="between heading">
-        <h2>Featured Courses</h2>
-        <a className="link" href="/courses">View all <ArrowRight /></a>
-      </div>
-      <div className="grid featuredTrack" aria-label="Published courses">
-        {data.courses.map((o) => (
-          <article key={o._id}>
-            <a className="cover" href={"/courses/" + o._id}>
-              <img src={safe(o.thumbnail) || courseFallback} alt="" loading="lazy" onError={thumbnailFallback} />
-              <span className="tag">{o.level}</span>
-            </a>
-            <div className="pad">
-              <h3><a href={"/courses/" + o._id}>{o.title}</a></h3>
-              <p className="courseExcerpt">{o.description}</p>
-              <div className="between">
-                <b>{Number(o.price) > 0 ? "₹" + o.price : "Free"}</b>
-                <a className="link" href={"/courses/" + o._id}>View course <ArrowRight /></a>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
+  const published=(data?.courses || []).map(c=>({...c,image:safe(c.thumbnail) && !/google\.com\/imgres/.test(c.thumbnail) ? safe(c.thumbnail) : courseFallback}));
+  return <Highlights published={published} {...props}/>;
 }
 export function ResourceLibrary({ session }) {
   const type = new URLSearchParams(location.search).get("type") || "video";

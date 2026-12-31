@@ -1,3 +1,4 @@
+import {Browse} from "./Shelves";
 import Analysis, { report } from "./Analysis";
 import { buildQuiz, sizes } from "./quizBatch";
 import { Info, info, Paths, track, tracks } from "./Info";
@@ -18,7 +19,7 @@ import {
 import React, {
   useState as state,
   useEffect as effect,
-  useRef as ref,
+
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -159,7 +160,7 @@ function Welcome({ enter }) {
 }
 function App() {
   const [welcome, showWelcome] = state(() => initial() === "Home");
-  const featuredTrack = ref(null);
+
 
   const [session, sessionSet] = state({}),
     [profile, keySet] = state("");
@@ -334,18 +335,6 @@ function App() {
       </article>
     );
   };
-  const scrollFeatured = (direction) => {
-    const track = featuredTrack.current;
-    const firstCard = track?.querySelector("article");
-    if (!track || !firstCard) return;
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-    track.scrollBy({
-      left: direction * (firstCard.getBoundingClientRect().width + gap),
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-  };
   effect(() => {
     document.title =
       (info[page] || (page === "Home" && "Learn & Practice") || page) +
@@ -481,11 +470,10 @@ function App() {
           </div>
         </section>
       )}
+      {home && <FeaturedCatalog {...{session,open,db,mark}} />}
       <main className="wrap">
         {home && (
-          <section className="browseSection" aria-labelledby="browse-title">
-            <h2 id="browse-title">Browse <span lang="hi">अध्ययन विकल्प</span></h2>
-            <div className="browseGrid">
+          <Browse>
               {[
                 [FolderOpen, "Live Courses", "/courses?mode=live"],
                 [Layers, "UGC NET", "/courses?level=UGC_NET"],
@@ -496,6 +484,8 @@ function App() {
                 [BookOpen, "E-books", "/resources?type=ebook"],
                 [BookMarked, "Syllabus", "/resources?type=syllabus"],
                 [FileText, "Previous Year Papers", "/pyq"],
+                [FolderOpen,"शास्त्री / बी.ए.","/courses?level=UG"],
+                [FolderOpen,"आचार्य / एम.ए.","/courses?level=PG"],
               ].map(([Icon, title, href]) => {
                 const tool = adminTools.find((t) => t.label === title);
                 return (
@@ -514,10 +504,8 @@ function App() {
                   </div>
                 );
               })}
-            </div>
-          </section>
+          </Browse>
         )}
-        {home && <FeaturedCatalog session={session} />}
         {page === "Resources" && <ResourceLibrary session={session} />}
         {info[page] && <Info {...{ page, goto }} />}
         {page === "Courses" && <Paths compact />}
@@ -543,46 +531,22 @@ function App() {
           <Library key={page} {...{ session, goto, page, refresh, start }} />
         )}
 
-        {(home || (page === "Courses" && new URLSearchParams(location.search).get("mode") !== "live") || page === "Saved") && (
+        {((page === "Courses" && new URLSearchParams(location.search).get("mode") !== "live") || page === "Saved") && (
           <>
             <div className="between heading">
               <div>
                 <div className="eyebrow">
-                  {home ? "START LEARNING" : "LEARNING LIBRARY"}
+                  LEARNING LIBRARY
                 </div>
                 <h2>
-                  {home
-                    ? "Free study lessons"
-                    : page === "Saved"
+                  {page === "Saved"
                       ? "Saved Courses"
                       : track()
                         ? "Related practice courses"
                         : "All Courses"}
                 </h2>
               </div>
-              {home && (
-                <div className="row featuredActions">
-                  <button
-                    className="carouselArrow"
-                    aria-label="Previous featured course"
-                    onClick={() => scrollFeatured(-1)}
-                  >
-                    <ChevronLeft />
-                  </button>
-                  <button
-                    className="carouselArrow"
-                    aria-label="Next featured course"
-                    onClick={() => scrollFeatured(1)}
-                  >
-                    <ChevronRight />
-                  </button>
-                  <button className="link" onClick={() => goto("Courses")}>
-                    View all courses <ArrowRight />
-                  </button>
-                </div>
-              )}
             </div>
-            {!home && (
               <div className="row filters">
                 <Search />
                 <input
@@ -601,16 +565,7 @@ function App() {
                   ))}
                 </select>
               </div>
-            )}
-            <div
-              className={home ? "grid featuredTrack" : "grid"}
-              ref={home ? featuredTrack : null}
-              role={home ? "region" : undefined}
-              aria-roledescription={home ? "carousel" : undefined}
-              aria-label={home ? "Featured courses" : undefined}
-            >
-              {(home ? courses : list).map(card)}
-            </div>
+            <div className="grid">{list.map(card)}</div>
             {!list.length && (
               <p>
                 {page === "Saved" && !db.saved.length
@@ -618,7 +573,9 @@ function App() {
                   : "No matching courses."}
               </p>
             )}
-            {home && (
+          </>
+        )}
+        {home && (
               <div className="panel between daily">
                 <div>
                   <div className="eyebrow">DAILY PRACTICE</div>
@@ -634,23 +591,6 @@ function App() {
                   Start practice <ArrowRight />
                 </button>
               </div>
-            )}
-          </>
-        )}
-        {home && <Paths />}
-        {home && (
-          <section className="panel homeFounder" lang="hi">
-            <img src="/hemant-saini.webp" alt="हेमन्तः" width="719" height="1280" loading="lazy" />
-            <div>
-              <small>संस्थापक एवं मार्गदर्शक</small>
-              <h2>हेमन्तः</h2>
-              <p>छात्र, संस्कृत विभाग, काशी हिन्दू विश्वविद्यालय। संस्कृत में यूजीसी नेट एवं जेआरएफ उत्तीर्ण।</p>
-              <div className="row actions">
-                <button className="primary" onClick={() => goto("About")}>संस्थान का परिचय <ArrowRight /></button>
-                <button className="secondary" onClick={() => goto("Contact")}>सम्पर्क करें</button>
-              </div>
-            </div>
-          </section>
         )}
         {page === "Lesson" && (
           <>
