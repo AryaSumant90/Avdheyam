@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler from "../api/agent.js";
+import handler, { notesWithinLimit } from "../api/agent.js";
 import { bank, courses } from "../src/content.js";
 test("question bank", () => {
   for (const c of courses) {
@@ -11,6 +11,12 @@ test("question bank", () => {
       assert.ok(q.why.includes(q.options[q.correct]));
     }
   }
+});
+test("quiz source notes allow 24,000 characters without widening Ask Guru's limit", () => {
+  assert.equal(notesWithinLimit("x".repeat(24000), true), true);
+  assert.equal(notesWithinLimit("x".repeat(24001), true), false);
+  assert.equal(notesWithinLimit("x".repeat(12000), false), true);
+  assert.equal(notesWithinLimit("x".repeat(12001), false), false);
 });
 test("mock provider, validation and access code", async (t) => {
   process.env.OPENROUTER_API_KEY = "mock";

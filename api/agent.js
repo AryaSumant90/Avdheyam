@@ -13,6 +13,8 @@ const valid = (q) =>
   q.correct < 4 &&
   typeof q.why === "string" &&
   q.why.trim();
+export const notesWithinLimit = (notes, quiz) =>
+  typeof notes === "string" && notes.length <= (quiz ? 24000 : 12000);
 export default async function handler(req, res) {
   const env = process.env;
   const models = (
@@ -86,8 +88,7 @@ export default async function handler(req, res) {
     typeof topic !== "string" ||
     !topic.trim() ||
     topic.length > 500 ||
-    typeof notes !== "string" ||
-    notes.length > 12000 ||
+    !notesWithinLimit(notes, quiz) ||
     !Number.isInteger(count) ||
     count < 1 ||
     count > 15 ||

@@ -941,6 +941,7 @@ function Tutor({ api, open }) {
     </>
   );
 }
+const quizNotesLimit = 24000;
 async function extract(file) {
   if (file.size > 8000000) throw Error("Choose a file under 8 MB.");
   if (file.name.toLowerCase().endsWith(".txt")) return file.text();
@@ -952,7 +953,7 @@ async function extract(file) {
   let s = "";
   try {
     const doc = await task.promise;
-    for (let i = 1; i <= doc.numPages && s.length <= 12000; i++) {
+    for (let i = 1; i <= doc.numPages && s.length <= quizNotesLimit; i++) {
       const page = await doc.getPage(i);
       s +=
         (await page.getTextContent()).items.map((o) => o.str).join(" ") + "\n";
@@ -1034,7 +1035,7 @@ function Studio({ api, editor, start, db, update }) {
             <label>
               Source notes · optional
               <textarea
-                maxLength={12000}
+                maxLength={quizNotesLimit}
                 rows="4"
                 placeholder="Paste your Sanskrit text or import notes…"
                 value={notes}
@@ -1058,9 +1059,9 @@ function Studio({ api, editor, start, db, update }) {
                     say("");
                     try {
                       let s = await extract(file);
-                      write(s.slice(0, 12000));
-                      if (s.length > 12000)
-                        say("Only the first 12,000 characters were imported.");
+                      write(s.slice(0, quizNotesLimit));
+                      if (s.length > quizNotesLimit)
+                        say("Only the first 24,000 characters were imported.");
                     } catch (err) {
                       say(err.message);
                     } finally {
@@ -1069,7 +1070,7 @@ function Studio({ api, editor, start, db, update }) {
                   }}
                 />
               </label>
-              {notes.length}/12000
+              {notes.length}/{quizNotesLimit}
             </div>
             <div className="row options">
               {[
