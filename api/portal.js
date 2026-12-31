@@ -23,6 +23,25 @@ const url = (v) => {
   );
   return v;
 };
+const assetPattern = /^\/api\/portal\?asset=[a-f0-9]{24}$/;
+async function uploadAsset(db, encoded, type) {
+  const maxBytes = type === "pdf" ? 3000000 : 1500000;
+  ensure(typeof encoded === "string" && encoded.length <= Math.ceil(maxBytes / 3) * 4, type === "pdf" ? "PDF must be 3 MB or smaller." : "Thumbnail must be 1.5 MB or smaller.");
+  const bytes = Buffer.from(encoded, "base64");
+  ensure(bytes.length > 0 && bytes.length <= maxBytes, "Invalid file size.");
+  const mime = type === "pdf"
+    ? bytes.subarray(0,5).toString() === "%PDF-" ? "application/pdf" : ""
+    : bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "image/png"
+      : bytes.subarray(0,3).equals(Buffer.from([255,216,255])) ? "image/jpeg"
+      : bytes.subarray(0,4).toString() === "RIFF" && bytes.subarray(8,12).toString() === "WEBP" ? "image/webp" : "";
+  ensure(mime, type === "pdf" ? "Select a valid PDF." : "Select a valid JPG, PNG or WebP image.");
+  const result = await db.collection("avUploads").insertOne({ bytes, mime, createdAt: new Date() });
+  return "/api/portal?asset=" + result.insertedId;
+}
+async function keepAsset(collection, recordId, field, value) {
+  ensure(recordId && await collection.findOne({ _id: id(recordId), [field]: value }, { projection: { _id: 1 } }), "Upload the file again.");
+  return value;
+}
 const levels = ["UG", "PG", "UGC_NET", "TGT", "PGT", "DSSSB", "GATE", "ASSISTANT_PROFESSOR"];
 async function save(db, user, b) {
   const { kind, data: d } = b;
@@ -36,8 +55,11 @@ async function save(db, user, b) {
   if (kind === "avResources") {
     ensure(["video", "ebook", "syllabus"].includes(d.resourceType), "Choose a resource type.");
     ensure([...levels, "General"].includes(d.category), "Choose a category.");
-    const fileUrl = url(d.fileUrl);
-    ensure(fileUrl, "Enter a public HTTPS link.");
+    let fileUrl;
+    if (d.resourceType !== "video" && d.pdf) fileUrl = await uploadAsset(db, d.pdf, "pdf");
+    else if (d.resourceType !== "video" && assetPattern.test(d.fileUrl)) fileUrl = await keepAsset(collection, b.id, "fileUrl", d.fileUrl);
+    else fileUrl = url(d.fileUrl);
+    ensure(fileUrl, d.resourceType === "video" ? "Enter a public video link." : "Upload a PDF or enter a public HTTPS link.");
     Object.assign(doc, {
       resourceType: d.resourceType,
       category: d.category,
@@ -52,7 +74,7 @@ async function save(db, user, b) {
       description: str(d.description, 5000),
       level: d.level,
       subject: str(d.subject),
-      thumbnail: url(d.thumbnail),
+      thumbnail: d.thumbnailData ? await uploadAsset(db, d.thumbnailData, "image") : assetPattern.test(d.thumbnail) ? await keepAsset(collection, b.id, "thumbnail", d.thumbnail) : url(d.thumbnail),
     });
   }
   if (kind === "quizzes") {
@@ -104,15 +126,19 @@ async function save(db, user, b) {
   } else if (kind === "quizzes") doc.courseId = null;
   if (kind === "lectures") {
     ensure(["video", "live"].includes(d.type));
+    const scheduledAt = d.type === "live" && d.scheduledAt ? new Date(d.scheduledAt) : null;
+    ensure(!scheduledAt || Number.isFinite(scheduledAt.valueOf()), "Enter a valid class time.");
     Object.assign(doc, {
       type: d.type,
       videoUrl: url(d.videoUrl),
       meetUrl: url(d.meetUrl),
+      scheduledAt,
       notesUrl: url(d.notesUrl),
       description: str(d.description || "", 5000, true),
       order: Number(d.order) || 0,
       isFree: !!d.isFree,
     });
+    if (d.type === "live") ensure(doc.meetUrl, "Enter a meeting link.");
     ensure(
       doc.videoUrl || doc.meetUrl || doc.notesUrl,
       "Add at least one lecture link.",
@@ -223,9 +249,23 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   try {
     if (req.method === "GET") {
-      const paper = new URL(req.url, "https://local.invalid").searchParams.get(
-        "paper",
-      );
+      const params = new URL(req.url, "https://local.invalid").searchParams;
+      const asset = params.get("asset");
+      if (asset) {
+        const assetId = id(asset);
+        const db = await database();
+        const path = "/api/portal?asset=" + asset;
+        const published = await db.collection("avResources").findOne({ fileUrl: path, isPublished: true }, { projection: { _id: 1 } }) ||
+          await db.collection("courses").findOne({ thumbnail: path, isPublished: true }, { projection: { _id: 1 } });
+        ensure(published || staff(await current(req)), "File unavailable.", 404);
+        const file = await db.collection("avUploads").findOne({ _id: assetId });
+        ensure(file && ["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.mime), "File unavailable.", 404);
+        res.setHeader("Content-Type", file.mime);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        if (file.mime === "application/pdf") res.setHeader("Content-Disposition", 'attachment; filename="study-resource.pdf"');
+        return res.end(Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes.buffer));
+      }
+      const paper = params.get("paper");
       if (paper) {
         const file = await (
           await database()

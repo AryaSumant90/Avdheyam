@@ -330,3 +330,17 @@
   .browseChevron { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .browseTile { transition: none; } .browseTile:hover { transform:none; } }
+
+/* Admin actions remain separate from the student navigation tiles. */
+.browseCell { min-width: 0; display:flex; flex-direction:column; }
+.browseCell .browseTile { flex: 1; }
+.browseStaffActions { display:flex; flex-wrap:wrap; gap:6px 12px; padding:10px 11px; font-size:12px; background:#fff5e5; border:1px solid var(--line); border-radius:10px; margin-top:4px; }
+.browseStaffActions a { text-decoration:none; color:var(--gold); font-weight:650; }
+.browseStaffActions a:hover { text-decoration:underline; }
+.adminBrowseTools { margin: 0 0 30px; }
+.adminQuickCard { display:flex; flex-direction:column; gap:12px; margin:0 !important; padding:18px; }
+.adminQuickCard b { font-size:17px; }
+.adminQuickCard .link { text-decoration:none; font-size:14px; }
+.adminLibraryActions { margin:0 0 18px; }
+.adminLibraryActions a, .resourceTitle a, .adminTitle a, .record .primary { text-decoration:none; }
+.resourceTitle { flex-wrap:wrap; }
