@@ -580,8 +580,14 @@ export function Library({ page, session, refresh, goto, start }) {
         <p>File unavailable</p>
       );
     const locked = price(o) > 0 && !owned(o);
+    const adminBuyable =
+      kind === "quizzes" && u?.role === "admin" && o.isPublished && price(o) > 0;
     return (
-      <div className="row actions">
+      <div
+        className={
+          "row actions" + (kind === "quizzes" ? " quizCardActions" : "")
+        }
+      >
         {kind === "courses" && !detail && (
           <button className="link" onClick={() => open(o)}>
             View lessons
@@ -592,18 +598,20 @@ export function Library({ page, session, refresh, goto, start }) {
             Take quiz <ArrowRight />
           </button>
         )}
-        {!owned(o) && (locked || kind === "courses") && (
+        {(!owned(o) || adminBuyable) &&
+          (locked || kind === "courses" || adminBuyable) && (
           <button
             className="secondary"
-            disabled={busy || (locked && !session.checkout)}
+            disabled={busy || ((locked || adminBuyable) && !session.checkout)}
             onClick={() => buy(o)}
           >
-            {locked
-              ? session.checkout
-                ? "Buy ₹" + price(o)
-                : "Checkout pending"
+            {locked || adminBuyable
+              ? "Buy ₹" + price(o)
               : "Enroll free"}
           </button>
+        )}
+        {(locked || adminBuyable) && !session.checkout && (
+          <span className="checkoutNote">Checkout setup pending</span>
         )}
       </div>
     );
@@ -704,30 +712,66 @@ export function Library({ page, session, refresh, goto, start }) {
               </select>
             </div>
             {!list.length && (liveOnly ? <p>No live courses published yet.</p> : <Empty />)}
-            <div className="grid">
+            <div className={kind === "quizzes" ? "grid quizGrid" : "grid"}>
               {list.map((o) => (
-                <article key={o._id} className="pad">
+                <article
+                  key={o._id}
+                  className={"pad" + (kind === "quizzes" ? " quizCard" : "")}
+                >
                   {kind === "courses" && (
                     <img className="thumb" src={safe(o.thumbnail) || courseFallback} alt="" loading="lazy" onError={thumbnailFallback} />
                   )}
-                  <div className="eyebrow">
-                    {o.level || o.category} ·{" "}
-                    {o.year ||
-                      (roles(u)
-                        ? price(o)
-                          ? "₹" + price(o) + " · Staff preview"
-                          : "Free · Staff preview"
-                        : owned(o)
-                          ? "Unlocked"
-                          : price(o)
-                            ? "₹" + price(o)
-                            : "Free")}
-                  </div>
+                  {kind === "quizzes" ? (
+                    <div className="quizCardMeta">
+                      <span className="quizCategory">
+                        {o.level || o.category || "Sanskrit"}
+                      </span>
+                      <span
+                        className={
+                          "quizStatus" + (roles(u) ? " staffStatus" : "")
+                        }
+                      >
+                        {roles(u)
+                          ? o.isPublished
+                            ? "Staff preview"
+                            : "Draft preview"
+                          : owned(o)
+                            ? "Unlocked"
+                            : "Published"}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="eyebrow">
+                      {o.level || o.category} ·{" "}
+                      {o.year ||
+                        (roles(u)
+                          ? price(o)
+                            ? "₹" + price(o) + " · Staff preview"
+                            : "Free · Staff preview"
+                          : owned(o)
+                            ? "Unlocked"
+                            : price(o)
+                              ? "₹" + price(o)
+                              : "Free")}
+                    </div>
+                  )}
                   <h3>{o.title}</h3>
-                  <p>
-                    {o.description ||
-                      (o.duration && o.duration + " min timed test")}
-                  </p>
+                  {(o.description || o.duration) && (
+                    <p>
+                      {o.description ||
+                        (o.duration && o.duration + " min timed test")}
+                    </p>
+                  )}
+                  {kind === "quizzes" && (
+                    <div className="quizFacts">
+                      <strong>{price(o) ? "₹" + price(o) : "Free"}</strong>
+                      <span>
+                        {o.duration
+                          ? o.duration + " min timed test"
+                          : "Practice quiz"}
+                      </span>
+                    </div>
+                  )}
                   {action(o)}
                 </article>
               ))}
