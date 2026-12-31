@@ -1614,33 +1614,9 @@ html[data-theme="dark"] .adminTabs button.active .adminTabCount {
 
 .invitation {
   padding: clamp(20px, 3.5vw, 40px);
-  border: 1px solid rgba(255, 255, 255, 0.68);
-  border-radius: 28px;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 253, 249, 0.46),
-    rgba(255, 250, 241, 0.24)
-  );
-  box-shadow:
-    0 24px 70px rgba(16, 46, 80, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.74);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  backdrop-filter: blur(20px) saturate(145%);
 }
 .hero .wrap {
   margin: clamp(20px, 3vw, 40px) auto;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 26px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 253, 249, 0.7),
-    rgba(255, 250, 241, 0.42)
-  );
-  box-shadow:
-    0 18px 52px rgba(16, 46, 80, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
 }
 article,
 .panel,
@@ -1664,30 +1640,6 @@ article,
   box-shadow:
     0 16px 42px rgba(16, 46, 80, 0.11),
     inset 0 1px 0 rgba(255, 255, 255, 0.58);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-}
-html[data-theme="dark"] .invitation {
-  border-color: rgba(203, 213, 225, 0.2);
-  background: linear-gradient(
-    145deg,
-    rgba(37, 51, 68, 0.72),
-    rgba(16, 24, 38, 0.58)
-  );
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(226, 232, 240, 0.16);
-}
-html[data-theme="dark"] .hero .wrap {
-  border-color: rgba(203, 213, 225, 0.2);
-  background: linear-gradient(
-    135deg,
-    rgba(35, 49, 66, 0.78),
-    rgba(17, 26, 38, 0.62)
-  );
-  box-shadow:
-    0 18px 52px rgba(0, 0, 0, 0.26),
-    inset 0 1px 0 rgba(226, 232, 240, 0.14);
 }
 html[data-theme="dark"] article,
 html[data-theme="dark"] .panel,
@@ -1711,13 +1663,10 @@ html[data-theme="dark"] .adminQuickCard {
   box-shadow:
     0 16px 42px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(226, 232, 240, 0.12);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
-  backdrop-filter: blur(16px) saturate(135%);
 }
 @media (max-width: 650px) {
   .invitation {
     padding: 22px 14px;
-    border-radius: 20px;
   }
   .hero .wrap {
     padding-left: 14px;
