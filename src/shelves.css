@@ -329,12 +329,22 @@ main .browseSection {
   .showcase .carouselArrow:last-child {
     right: 1%;
   }
+  .folderWindow {
+    overflow: visible;
+  }
+  .browseSection .shelfArrows {
+    display: none;
+  }
   .folders {
-    margin-left: -10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-left: 0;
+    transform: none !important;
   }
   .folders .browseCell {
-    flex-basis: 46%;
-    padding-left: 10px;
+    flex: none;
+    padding-left: 0;
   }
   .folders .browseTile {
     font-size: 15px;
