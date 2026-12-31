@@ -4,9 +4,15 @@ import { ObjectId } from "mongodb";
 export const items = {
   courses: ["enrolledCourses", "courseId"],
   quizzes: ["purchasedQuizzes", "quizId"],
+  lectures: ["purchasedLectures", "lectureId"],
+  pyqs: ["purchasedPyqs", "pyqId"],
+  avResources: ["purchasedResources", "resourceId"],
 };
 export const owns = (u, kind, item) =>
-  u?.[items[kind][0]]?.some((v) => String(v) === String(item._id));
+  !!(
+    items[kind] &&
+    u?.[items[kind][0]]?.some((v) => String(v) === String(item._id))
+  );
 export const cost = (kind, item) =>
   kind === "quizzes" && item.isPaid === false ? 0 : Number(item.price || 0);
 function credentials() {
@@ -56,18 +62,33 @@ export async function commerce(db, u, req, b) {
     userId = u._id;
   if (b.action === "order") {
     const kind = b.kind;
-    ensure(["courses", "quizzes"].includes(kind));
-    const item = await db
-      .collection(kind)
-      .findOne({ _id: id(b.id), isPublished: true });
+    ensure(Object.hasOwn(items, kind));
+    const item = await db.collection(kind).findOne({
+      _id: id(b.id),
+      ...(["courses", "quizzes", "avResources"].includes(kind)
+        ? { isPublished: true }
+        : {}),
+    });
     ensure(item, "Unavailable.", 404);
+    const course =
+      kind === "lectures"
+        ? await db.collection("courses").findOne({
+            _id: item.courseId,
+            isPublished: true,
+          })
+        : null;
+    ensure(kind !== "lectures" || course, "Unavailable.", 404);
     const amount = Math.round(checkedPrice(cost(kind, item)) * 100);
     ensure(
       b.expectedPaise === undefined || b.expectedPaise === amount,
       "Price changed. Refresh the page to review the latest price.",
       409,
     );
-    ensure(!owns(u, kind, item), "Already unlocked.");
+    ensure(
+      !owns(u, kind, item) &&
+        !(course && cost("courses", course) > 0 && owns(u, "courses", course)),
+      "Already unlocked.",
+    );
     ensure(Number.isSafeInteger(amount) && amount >= 0);
     if (!amount) {
       await users.updateOne(

@@ -502,7 +502,9 @@ function App() {
               })}
           </Browse>
         )}
-        {page === "Resources" && <ResourceLibrary session={session} />}
+        {page === "Resources" && (
+          <ResourceLibrary {...{ session, refresh, goto }} />
+        )}
         {info[page] && <Info {...{ page, goto }} />}
         {page === "Courses" && <Paths compact />}
         {page === "Admin" && session.user && !staff && (

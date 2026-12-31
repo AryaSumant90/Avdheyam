@@ -2,7 +2,7 @@ import agent from "../api/agent.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import handler from "../api/portal.js";
 import { bank, courses } from "../src/content.js";
 test(
@@ -50,6 +50,26 @@ test(
       );
       assert.equal(status, expected, JSON.stringify(result));
       return { ...result, cookie: headers["Set-Cookie"]?.split(";")[0] };
+    };
+    const get = async (cookie, url) => {
+      let status = 200;
+      const result = await handler(
+        { headers: { cookie }, method: "GET", url },
+        {
+          setHeader() {},
+          status(value) {
+            status = value;
+            return this;
+          },
+          json(value) {
+            return value;
+          },
+          end(value) {
+            return value;
+          },
+        },
+      );
+      return { status, result };
     };
     const user = {
       name: "Student",
@@ -146,7 +166,7 @@ test(
     const order = "order_Local01",
       pid = "pay_Local01";
     let capture = false;
-    t.mock.method(globalThis, "fetch", async (url, opts) => ({
+    const paymentFetch = t.mock.method(globalThis, "fetch", async (url, opts) => ({
       ok: true,
       json: async () =>
         opts.body
@@ -179,6 +199,7 @@ test(
       (await call(student, "open", { id, kind })).questions.length,
       100,
     );
+    paymentFetch.mock.restore();
     const course = await call(teacher, "save", {
       kind: "courses",
       data: {
@@ -265,6 +286,147 @@ test(
           !r.quizzes[0].questions,
       ),
     );
+    const accessCourse = await call(teacher, "save", {
+      kind: "courses",
+      data: {
+        title: "Optional pricing",
+        level: "UG",
+        description: "Pricing access test",
+        subject: "Language",
+        isPublished: true,
+        price: "",
+      },
+    });
+    const paidLecture = await call(teacher, "save", {
+      kind: "lectures",
+      data: {
+        title: "Paid lecture",
+        courseId: accessCourse.id,
+        type: "video",
+        videoUrl: "https://example.org/paid-video",
+        price: 0,
+      },
+    });
+    const paidPyq = await call(teacher, "save", {
+      kind: "pyqs",
+      data: {
+        title: "Paid paper",
+        category: "UG",
+        year: 2025,
+        pdf: Buffer.from("%PDF-paper").toString("base64"),
+      },
+    });
+    const paidResource = await call(teacher, "save", {
+      kind: "avResources",
+      data: {
+        title: "Paid notes",
+        resourceType: "ebook",
+        category: "UG",
+        pdf: Buffer.from("%PDF-notes").toString("base64"),
+        isPublished: true,
+      },
+    });
+    for (const [itemKind, itemId] of [
+      ["lectures", paidLecture.id],
+      ["pyqs", paidPyq.id],
+      ["avResources", paidResource.id],
+    ]) {
+      await call(teacher, "price", { kind: itemKind, id: itemId, price: 25 });
+    }
+    const catalog = await call("", "catalog");
+    assert.equal(
+      catalog.courses.find((o) => o._id === accessCourse.id).price,
+      0,
+    );
+    await db.collection("users").updateOne(
+      { email: user.email },
+      { $addToSet: { enrolledCourses: new ObjectId(accessCourse.id) } },
+    );
+    assert.equal(catalog.pyqs.find((o) => o._id === paidPyq.id).fileUrl, undefined);
+    const resourceCard = catalog.resources.find((o) => o._id === paidResource.id);
+    assert.equal(resourceCard.fileUrl, undefined);
+    assert.equal(resourceCard.price, 25);
+    const coursePreview = await call(student, "open", {
+      kind: "courses",
+      id: accessCourse.id,
+    });
+    assert.equal(coursePreview.lectures[0].locked, true);
+    assert.equal(coursePreview.lectures[0].videoUrl, undefined);
+    await call(student, "open", { kind: "lectures", id: paidLecture.id }, 403);
+    await call(student, "open", { kind: "pyqs", id: paidPyq.id }, 403);
+    await call(
+      student,
+      "open",
+      { kind: "avResources", id: paidResource.id },
+      403,
+    );
+    const paidPaperPath = db
+      .collection("pyqs")
+      .findOne({ _id: new ObjectId(paidPyq.id) });
+    const [paperRecord, resourceRecord] = await Promise.all([
+      paidPaperPath,
+      db.collection("avResources").findOne({ _id: new ObjectId(paidResource.id) }),
+    ]);
+    assert.equal((await get("", paperRecord.fileUrl)).status, 404);
+    assert.equal((await get("", resourceRecord.fileUrl)).status, 404);
+    let extraOrder = 0;
+    const paymentsById = new Map();
+    const paymentIdsByOrder = new Map();
+    const extraPaymentFetch = t.mock.method(
+      globalThis,
+      "fetch",
+      async (url, opts) => {
+        if (opts.body) {
+          const data = JSON.parse(opts.body);
+          const orderId = "order_Extra" + ++extraOrder;
+          const paymentId = "pay_Extra" + extraOrder;
+          paymentIdsByOrder.set(orderId, paymentId);
+          paymentsById.set(paymentId, {
+            id: paymentId,
+            order_id: orderId,
+            amount: data.amount,
+            currency: "INR",
+            status: "captured",
+          });
+          return { ok: true, json: async () => ({ ...data, id: orderId }) };
+        }
+        const paymentId = new URL(url).pathname.split("/").pop();
+        return { ok: true, json: async () => paymentsById.get(paymentId) };
+      },
+    );
+    for (const [itemKind, itemId] of [
+      ["lectures", paidLecture.id],
+      ["pyqs", paidPyq.id],
+      ["avResources", paidResource.id],
+    ]) {
+      const order = await call(student, "order", {
+        kind: itemKind,
+        id: itemId,
+        expectedPaise: 2500,
+      });
+      const paymentId = paymentIdsByOrder.get(order.order_id);
+      await call(student, "verify", {
+        razorpay_order_id: order.order_id,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: createHmac("sha256", process.env.KEY_SECRET)
+          .update(order.order_id + "|" + paymentId)
+          .digest("hex"),
+      });
+    }
+    assert.equal(
+      (await call(student, "open", { kind: "lectures", id: paidLecture.id }))
+        .videoUrl,
+      "https://example.org/paid-video",
+    );
+    assert.match((await call(student, "open", { kind: "pyqs", id: paidPyq.id })).fileUrl, /paper=/);
+    assert.match(
+      (await call(student, "open", { kind: "avResources", id: paidResource.id }))
+        .fileUrl,
+      /asset=/,
+    );
+    assert.equal((await get(student, paperRecord.fileUrl)).status, 200);
+    assert.equal((await get(student, resourceRecord.fileUrl)).status, 200);
+    extraPaymentFetch.mock.restore();
     await call(teacher, "logout");
     await call(teacher, "admin", {}, 401);
   },

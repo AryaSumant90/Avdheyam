@@ -131,6 +131,9 @@ export async function account(db, req, res, b) {
       provider: a === "google" ? "google" : "credentials",
       enrolledCourses: [],
       purchasedQuizzes: [],
+      purchasedLectures: [],
+      purchasedPyqs: [],
+      purchasedResources: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };

@@ -67,6 +67,9 @@ export async function current(req) {
         role: 1,
         enrolledCourses: 1,
         purchasedQuizzes: 1,
+        purchasedLectures: 1,
+        purchasedPyqs: 1,
+        purchasedResources: 1,
       },
     },
   );

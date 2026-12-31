@@ -48,9 +48,12 @@ async function save(db, user, b) {
   const { kind, data: d } = b;
   ensure(["courses", "quizzes", "pyqs", "lectures", "avResources"].includes(kind) && d);
   const collection = db.collection(kind);
-  const doc = { title: str(d.title), updatedAt: new Date() };
+  const doc = {
+    title: str(d.title),
+    price: checkedPrice(d.price === "" || d.price == null ? 0 : d.price),
+    updatedAt: new Date(),
+  };
   if (kind === "courses" || kind === "quizzes") {
-    doc.price = checkedPrice(d.price);
     doc.isPublished = d.isPublished === true;
   }
   if (kind === "avResources") {
@@ -252,7 +255,7 @@ async function editFeatured(db, b) {
   return { path };
 }
 async function readCatalog(db) {
-  const [courses, quizzes, pyqs] = await Promise.all(
+  const [courses, quizzes, allPyqs] = await Promise.all(
     ["courses", "quizzes", "pyqs"].map((kind) =>
       db
         .collection(kind)
@@ -264,32 +267,47 @@ async function readCatalog(db) {
     ),
   );
   const publishedIds = courses.map((o) => o._id);
-  const freeIds = courses.filter((o) => cost("courses", o) === 0).map((o) => o._id);
-  const [resources, liveCourseIds, publicLectures] = await Promise.all([
+  const [allResources, liveCourseIds, lectures] = await Promise.all([
     db.collection("avResources").find({ isPublished: true }, {
-      projection: { title: 1, description: 1, category: 1, resourceType: 1, fileUrl: 1 },
+      projection: { title: 1, description: 1, category: 1, resourceType: 1, fileUrl: 1, price: 1 },
     }).sort({ createdAt: -1 }).toArray(),
     db.collection("lectures").distinct("courseId", {
       courseId: { $in: publishedIds }, type: "live",
     }),
     db.collection("lectures").find({
       courseId: { $in: publishedIds },
-      $or: [{ isFree: true }, { courseId: { $in: freeIds } }],
       videoUrl: { $type: "string", $ne: "" },
-    }, { projection: { title: 1, description: 1, courseId: 1, videoUrl: 1 } }).toArray(),
+    }, { projection: { title: 1, description: 1, courseId: 1, videoUrl: 1, price: 1, isFree: 1 } }).toArray(),
   ]);
   const courseMap = new Map(courses.map((o) => [String(o._id), o]));
+  const pyqs = allPyqs.map((o) => {
+    if (cost("pyqs", o) === 0) return o;
+    const { fileUrl, ...item } = o;
+    return item;
+  });
+  const resources = allResources.map((o) => {
+    if (cost("avResources", o) === 0) return o;
+    const { fileUrl, ...item } = o;
+    return item;
+  });
   return {
     courses, quizzes, pyqs,
     featured: await featured(db,courses),
     liveCourseIds: liveCourseIds.map(String),
-    resources: [...resources, ...publicLectures.map((l) => ({
+    resources: [...resources, ...lectures.filter((l) =>
+      cost("lectures", l) === 0 &&
+      (l.isFree || cost("courses", courseMap.get(String(l.courseId))) === 0),
+    ).map((l) => ({
       _id: "lecture-" + l._id,
+      itemKind: "lectures",
+      itemId: l._id,
+      courseId: l.courseId,
       resourceType: "video",
       title: l.title,
       description: l.description,
       category: courseMap.get(String(l.courseId))?.level,
       fileUrl: l.videoUrl,
+      price: 0,
     }))],
   };
 }
@@ -316,15 +334,38 @@ export default async function handler(req, res) {
         const assetId = id(asset);
         const db = await database();
         const path = "/api/portal?asset=" + asset;
-        const published = await db.collection("avResources").findOne({ fileUrl: path, isPublished: true }, { projection: { _id: 1 } }) ||
-          await db.collection("courses").findOne({ thumbnail: path, isPublished: true }, { projection: { _id: 1 } });
-        let visible=published;
-        if(!visible){
-          const config=await db.collection("avSettings").findOne({_id:"featured"});
-          const key=Object.keys(config?.banners || {}).find(k=>config.banners[k]===path);
-          if(key && (!config.order || config.order.includes(key))) visible=builtinKeys.includes(key)||await db.collection("courses").findOne({_id:id(key),isPublished:true},{projection:{_id:1}});
+        const user = await current(req);
+        const resource = await db
+          .collection("avResources")
+          .findOne({ fileUrl: path, isPublished: true });
+        const thumbnail = await db
+          .collection("courses")
+          .findOne(
+            { thumbnail: path, isPublished: true },
+            { projection: { _id: 1 } },
+          );
+        let visible =
+          staff(user) ||
+          !!thumbnail ||
+          (!!resource &&
+            (cost("avResources", resource) === 0 ||
+              owns(user, "avResources", resource)));
+        if (!visible) {
+          const config = await db
+            .collection("avSettings")
+            .findOne({ _id: "featured" });
+          const key = Object.keys(config?.banners || {}).find(
+            (k) => config.banners[k] === path,
+          );
+          if (key && (!config.order || config.order.includes(key)))
+            visible =
+              builtinKeys.includes(key) ||
+              !!(await db.collection("courses").findOne({
+                _id: id(key),
+                isPublished: true,
+              }));
         }
-        ensure(visible || staff(await current(req)), "File unavailable.", 404);
+        ensure(visible, "File unavailable.", 404);
         const file = await db.collection("avUploads").findOne({ _id: assetId });
         ensure(file && ["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.mime), "File unavailable.", 404);
         res.setHeader("Content-Type", file.mime);
@@ -334,11 +375,19 @@ export default async function handler(req, res) {
       }
       const paper = params.get("paper");
       if (paper) {
-        const file = await (
-          await database()
-        )
-          .collection("avPapers")
-          .findOne({ _id: id(paper) });
+        const db = await database();
+        const path = "/api/portal?paper=" + paper;
+        const item = await db.collection("pyqs").findOne({ fileUrl: path });
+        const user = await current(req);
+        ensure(
+          item &&
+            (staff(user) ||
+              owns(user, "pyqs", item) ||
+              cost("pyqs", item) === 0),
+          "Paper unavailable.",
+          404,
+        );
+        const file = await db.collection("avPapers").findOne({ _id: id(paper) });
         ensure(file, "Paper unavailable.", 404);
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
@@ -380,22 +429,69 @@ export default async function handler(req, res) {
       isStaff = staff(user);
     if (a === "open") {
       const kind = b.kind;
-      ensure(["courses", "quizzes"].includes(kind));
+      ensure(
+        ["courses", "quizzes", "lectures", "pyqs", "avResources"].includes(
+          kind,
+        ),
+      );
       const item = await db
         .collection(kind)
-        .findOne({ _id: id(b.id), ...(isStaff ? {} : { isPublished: true }) });
+        .findOne({
+          _id: id(b.id),
+          ...(!isStaff && ["courses", "quizzes", "avResources"].includes(kind)
+            ? { isPublished: true }
+            : {}),
+        });
       ensure(item, "No longer available.", 404);
+      if (kind === "courses") {
+        const lectures = await db
+            .collection("lectures")
+            .find({ courseId: item._id })
+            .sort({ order: 1 })
+            .toArray();
+        return res.json({
+          lectures: lectures.map((lecture) => {
+            const allowed =
+              isStaff ||
+              (cost("courses", item) > 0 && owns(user, "courses", item)) ||
+              owns(user, "lectures", lecture) ||
+              (cost("lectures", lecture) === 0 &&
+                (cost("courses", item) === 0 || lecture.isFree));
+            if (allowed) return { ...lecture, locked: false };
+            const {
+              videoUrl,
+              meetUrl,
+              notesUrl,
+              ...preview
+            } = lecture;
+            return { ...preview, locked: true };
+          }),
+        });
+      }
+      if (kind === "lectures") {
+        const course = await db.collection("courses").findOne({
+          _id: item.courseId,
+          ...(!isStaff ? { isPublished: true } : {}),
+        });
+        ensure(course, "No longer available.", 404);
+        const allowed =
+          isStaff ||
+          (cost("courses", course) > 0 && owns(user, "courses", course)) ||
+          owns(user, "lectures", item) ||
+          (cost("lectures", item) === 0 &&
+            (cost("courses", course) === 0 || item.isFree));
+        ensure(allowed, "Purchase required.", 403);
+        return res.json({
+          videoUrl: item.videoUrl,
+          meetUrl: item.meetUrl,
+          notesUrl: item.notesUrl,
+        });
+      }
       const allowed =
         isStaff || owns(user, kind, item) || cost(kind, item) === 0;
-      if (kind === "courses")
-        return res.json({
-          lectures: await db
-            .collection("lectures")
-            .find({ courseId: item._id, ...(allowed ? {} : { isFree: true }) })
-            .sort({ order: 1 })
-            .toArray(),
-        });
       ensure(allowed, "Purchase required.", 403);
+      if (kind === "pyqs" || kind === "avResources")
+        return res.json({ fileUrl: item.fileUrl });
       return res.json({
         title: item.title,
         duration: item.duration,
@@ -439,7 +535,11 @@ export default async function handler(req, res) {
     }
     if (a === "price") {
       ensure(user.role === "admin", "Admin access required.", 403);
-      ensure(["courses", "quizzes"].includes(b.kind));
+      ensure(
+        ["courses", "quizzes", "lectures", "pyqs", "avResources"].includes(
+          b.kind,
+        ),
+      );
       const price = checkedPrice(b.price);
       const changed = await db
         .collection(b.kind)

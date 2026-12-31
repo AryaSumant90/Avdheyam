@@ -16,6 +16,22 @@ import {
 } from "lucide-react";
 import "./portal.css";
 export const roles = (u) => ["admin", "teacher"].includes(u?.role);
+const purchaseFields = {
+  courses: "enrolledCourses",
+  quizzes: "purchasedQuizzes",
+  lectures: "purchasedLectures",
+  pyqs: "purchasedPyqs",
+  avResources: "purchasedResources",
+};
+const itemPrice = (kind, item) =>
+  kind === "quizzes" && item.isPaid === false ? 0 : Number(item.price || 0);
+const ownsItem = (user, kind, item) =>
+  !!(
+    roles(user) ||
+    user?.[purchaseFields[kind]]?.some(
+      (value) => String(value) === String(item._id),
+    )
+  );
 const old = "https://avdheyam-sanskrit-mastry.vercel.app";
 const safe = (url) =>
   /^https:\/\//i.test(url)
@@ -35,7 +51,7 @@ export const adminTools = [
   { label: "Assistant Professor", section: "courses", filter: "ASSISTANT_PROFESSOR", action: "Add course" },
   { label: "TGT PGT", section: "courses", filter: "TGT_PGT", action: "Add TGT / PGT course" },
   { label: "Test Series", section: "quizzes", action: "Create quiz", adminOnly: true },
-  { label: "Free Videos", section: "avResources", filter: "video", action: "Add free video" },
+  { label: "Videos", section: "avResources", filter: "video", action: "Add video" },
   { label: "E-books", section: "avResources", filter: "ebook", action: "Upload e-book PDF" },
   { label: "Syllabus", section: "avResources", filter: "syllabus", action: "Upload syllabus PDF" },
   { label: "Previous Year Papers", section: "pyqs", action: "Upload question paper" },
@@ -108,6 +124,67 @@ function script(url) {
       document.head.append(el);
     });
   return scripts[url];
+}
+async function purchaseContent(
+  kind,
+  item,
+  { session, refresh, goto, report, wait, onPurchased },
+) {
+  if (!session.user) {
+    const returnTo =
+      kind === "courses"
+        ? "/courses/" + item._id
+        : kind === "quizzes"
+          ? "/buy/" + item._id
+          : kind === "lectures"
+            ? "/courses/" + item.courseId
+            : location.pathname + location.search;
+    sessionStorage.setItem("avReturn", returnTo);
+    goto("Login");
+    return;
+  }
+  wait(true);
+  report("");
+  try {
+    const order = await request("order", {
+      kind,
+      id: item._id,
+      expectedPaise: Math.round(itemPrice(kind, item) * 100),
+    });
+    if (order.free) {
+      await refresh();
+      await onPurchased();
+      wait(false);
+      return;
+    }
+    await script("https://checkout.razorpay.com/v1/checkout.js");
+    const checkout = new window.Razorpay({
+      ...order,
+      name: "Avdheyam Sanskrit",
+      description: item.title,
+      prefill: { name: session.user.name, email: session.user.email },
+      theme: { color: "#102e50" },
+      handler: async (result) => {
+        try {
+          await request("verify", result);
+          await refresh();
+          await onPurchased();
+        } catch (e) {
+          report(e.message + " Check Purchases in your account.");
+        } finally {
+          wait(false);
+        }
+      },
+      modal: { ondismiss: () => wait(false) },
+    });
+    checkout.on("payment.failed", () =>
+      report("Payment failed. Check Purchases before trying again."),
+    );
+    checkout.open();
+  } catch (e) {
+    report(e.message);
+    wait(false);
+  }
 }
 const levels = ["UG", "PG", "UGC_NET", "TGT", "PGT", "DSSSB", "GATE", "ASSISTANT_PROFESSOR"];
 const titles = {
@@ -493,7 +570,7 @@ export function Account({ session, goto, page, refresh }) {
     </div>
   );
 }
-const resourceTitles = { video: "Free Videos", ebook: "E-books", syllabus: "Syllabus" };
+const resourceTitles = { video: "Videos", ebook: "E-books", syllabus: "Syllabus" };
 function useCatalog(session) {
   const [data, set] = state(null), [error, warn] = state("");
   effect(() => {
@@ -513,15 +590,44 @@ export function FeaturedCatalog({ session,...props }) {
   if (data?.featured?.order.length===0) return null;
   return <Highlights key={JSON.stringify(data?.featured?.order)} published={published} featured={data?.featured} {...props}/>;
 }
-export function ResourceLibrary({ session }) {
+export function ResourceLibrary({ session, refresh, goto }) {
   const type = new URLSearchParams(location.search).get("type") || "video";
   const currentType = Object.hasOwn(resourceTitles, type) ? type : "video";
   const { data, error } = useCatalog(session);
   const [query, setQuery] = state("");
+  const [busy, wait] = state(false);
+  const [message, say] = state("");
   const items = (data?.resources || []).filter((o) =>
-    o.resourceType === currentType && safe(o.fileUrl) &&
+    o.resourceType === currentType &&
     [o.title, o.description, o.category].join(" ").toLowerCase().includes(query.toLowerCase())
   );
+  async function openResource(o) {
+    say("");
+    try {
+      const kind = o.itemKind || "avResources";
+      const result = await request("open", {
+        kind,
+        id: o.itemId || o._id,
+      });
+      const href = safe(result.fileUrl || result.videoUrl);
+      if (!href) throw Error("This resource is unavailable.");
+      location.assign(href);
+    } catch (e) {
+      say(e.message);
+    }
+  }
+  function buyResource(o) {
+    const kind = o.itemKind || "avResources";
+    const item = o.itemId ? { ...o, _id: o.itemId } : o;
+    purchaseContent(kind, item, {
+      session,
+      refresh,
+      goto,
+      report: say,
+      wait,
+      onPurchased: () => openResource(o),
+    });
+  }
   return (
     <section className="library" lang="en">
       <div className="between resourceTitle"><h2>{resourceTitles[currentType]}</h2>{roles(session.user) && <a className="secondary" href={adminToolUrl(adminContext("avResources", currentType), true)}>{adminContext("avResources", currentType).action} <ArrowRight /></a>}</div>
@@ -532,6 +638,7 @@ export function ResourceLibrary({ session }) {
       </div>
       {session.configured === false && <Notice />}
       <ErrorBox msg={error} />
+      <ErrorBox msg={message} />
       {data ? (
         <>
           <input aria-label="Search study resources" placeholder="Search study resources" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -542,9 +649,39 @@ export function ResourceLibrary({ session }) {
                 <div className="eyebrow">{o.category || "Sanskrit"}</div>
                 <h3>{o.title}</h3>
                 {o.description && <p>{o.description}</p>}
-                <a className="link" href={safe(o.fileUrl)} target="_blank" rel="noreferrer">
-                  {currentType === "video" ? "Watch video" : "Open document"} <ArrowRight />
-                </a>
+                <div className="row actions">
+                  <span className="eyebrow">
+                    {itemPrice(o.itemKind || "avResources", o)
+                      ? "₹" + itemPrice(o.itemKind || "avResources", o)
+                      : "Free"}
+                  </span>
+                  {itemPrice(o.itemKind || "avResources", o) > 0 &&
+                  !ownsItem(
+                    session.user,
+                    o.itemKind || "avResources",
+                    o.itemId ? { ...o, _id: o.itemId } : o,
+                  ) ? (
+                    <button
+                      className="secondary"
+                      disabled={busy || !session.checkout}
+                      onClick={() => buyResource(o)}
+                    >
+                      Buy ₹{itemPrice(o.itemKind || "avResources", o)}
+                    </button>
+                  ) : (
+                    <button
+                      className="link"
+                      disabled={busy}
+                      onClick={() => openResource(o)}
+                    >
+                      {currentType === "video" ? "Watch video" : "Open document"} <ArrowRight />
+                    </button>
+                  )}
+                </div>
+                {itemPrice(o.itemKind || "avResources", o) > 0 &&
+                  !session.checkout && (
+                  <span className="checkoutNote">Checkout setup pending</span>
+                )}
               </article>
             ))}
           </div>
@@ -566,11 +703,7 @@ export function Library({ page, session, refresh, goto, start }) {
     );
   const liveOnly = kind === "courses" && new URLSearchParams(location.search).get("mode") === "live";
   const u = session.user;
-  const owned = (o) =>
-    roles(u) ||
-    u?.[kind === "courses" ? "enrolledCourses" : "purchasedQuizzes"]?.includes(
-      o._id,
-    );
+  const owned = (o) => ownsItem(u, kind, o);
   effect(() => {
     if (session.configured)
       request("catalog")
@@ -586,77 +719,43 @@ export function Library({ page, session, refresh, goto, start }) {
     else if (
       kind === "courses" ||
       (location.pathname.startsWith("/quiz/") &&
-        (owned(target) || !price(target)))
+      (owned(target) || !price(target)))
     )
       open(target);
     else find(target.title);
   }, [data]);
-  async function open(o) {
+  async function open(o, openKind = kind) {
     say("");
     wait(true);
     try {
-      const result = await request("open", { kind, id: o._id });
-      if (kind === "quizzes") {
+      const result = await request("open", { kind: openKind, id: o._id });
+      if (openKind === "quizzes") {
         if (!result.questions.length) throw Error("No questions available.");
         start(result);
-      } else show({ ...o, ...result });
+      } else if (openKind === "courses") show({ ...o, ...result });
+      else if (openKind === "pyqs") {
+        const href = safe(result.fileUrl);
+        if (!href) throw Error("This paper is unavailable.");
+        location.assign(href);
+      }
     } catch (e) {
       say(e.message);
     } finally {
       wait(false);
     }
   }
-  async function buy(o) {
-    if (!u) {
-      sessionStorage.setItem(
-        "avReturn",
-        (kind === "courses" ? "/courses/" : "/buy/") + o._id,
-      );
-      return goto("Login");
-    }
-    wait(true);
-    say("");
-    try {
-      const order = await request("order", {
-        kind,
-        id: o._id,
-        expectedPaise: Math.round(price(o) * 100),
-      });
-      if (order.free) {
+  function buy(o, buyKind = kind, onPurchased) {
+    purchaseContent(buyKind, o, {
+      session,
+      refresh,
+      goto,
+      report: say,
+      wait,
+      onPurchased: async () => {
         await refresh();
-        await open(o);
-        wait(false);
-        return;
-      }
-      await script("https://checkout.razorpay.com/v1/checkout.js");
-      const checkout = new window.Razorpay({
-        ...order,
-        name: "Avdheyam Sanskrit",
-        description: o.title,
-        prefill: { name: u.name, email: u.email },
-        theme: { color: "#102e50" },
-        handler: async (r) => {
-          try {
-            await request("verify", r);
-            await refresh();
-            await open(o);
-          } catch (e) {
-            say(e.message + " Check Purchases in your account.");
-          } finally {
-            wait(false);
-          }
-        },
-        modal: { ondismiss: () => wait(false) },
-      });
-      checkout.on("payment.failed", () =>
-        say("Payment failed. Check Purchases before trying again."),
-      );
-      checkout.open();
-      return;
-    } catch (e) {
-      say(e.message);
-      wait(false);
-    }
+        await (onPurchased || (() => open(o, buyKind)))();
+      },
+    });
   }
   const list = (data?.[kind] || [])
     .filter(
@@ -672,23 +771,25 @@ export function Library({ page, session, refresh, goto, start }) {
           .includes(search.toLowerCase()),
     )
     .sort((a, b) => Number(!!owned(b)) - Number(!!owned(a)));
-  const price = (o) =>
-    kind === "quizzes" && o.isPaid === false ? 0 : o.price || 0;
+  const price = (o) => itemPrice(kind, o);
   function action(o) {
-    if (kind === "pyqs")
-      return safe(o.fileUrl) ? (
-        <a
-          className="link"
-          target="_blank"
-          rel="noreferrer"
-          href={safe(o.fileUrl)}
-        >
-          <Download />
-          Open paper
-        </a>
-      ) : (
-        <p>File unavailable</p>
+    if (kind === "pyqs") {
+      const locked = price(o) > 0 && !owned(o);
+      return (
+        <div className="row actions">
+          <button
+            className={locked ? "secondary" : "link"}
+            disabled={busy || (locked && !session.checkout)}
+            onClick={() => (locked ? buy(o) : open(o))}
+          >
+            {locked ? "Buy ₹" + price(o) : <><Download /> Open paper</>}
+          </button>
+          {locked && !session.checkout && (
+            <span className="checkoutNote">Checkout setup pending</span>
+          )}
+        </div>
       );
+    }
     const locked = price(o) > 0 && !owned(o);
     const adminBuyable =
       kind === "quizzes" && u?.role === "admin" && o.isPublished && price(o) > 0;
@@ -774,22 +875,45 @@ export function Library({ page, session, refresh, goto, start }) {
               {l.type === "live" && l.scheduledAt && <p>Scheduled: {new Date(l.scheduledAt).toLocaleString("en-IN")}</p>}
               <p>{l.description}</p>
               <div className="row actions">
-                {[
-                  ["Watch video", l.videoUrl],
-                  ["Join live", l.meetUrl],
-                  ["Notes", l.notesUrl],
-                ].map(([k, v]) =>
-                  safe(v) ? (
-                    <a
-                      className="link"
-                      key={k}
-                      href={safe(v)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {k} ↗
-                    </a>
-                  ) : null,
+                {l.locked ? (
+                  itemPrice("lectures", l) > 0 ? (
+                    <>
+                      <button
+                        className="secondary"
+                        disabled={busy || !session.checkout}
+                        onClick={() =>
+                          buy(l, "lectures", () => open(detail, "courses"))
+                        }
+                      >
+                        Buy lesson ₹{itemPrice("lectures", l)}
+                      </button>
+                      {!session.checkout && (
+                        <span className="checkoutNote">
+                          Checkout setup pending
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="checkoutNote">Included with the course</span>
+                  )
+                ) : (
+                  [
+                    ["Watch video", l.videoUrl],
+                    ["Join live", l.meetUrl],
+                    ["Notes", l.notesUrl],
+                  ].map(([k, v]) =>
+                    safe(v) ? (
+                      <a
+                        className="link"
+                        key={k}
+                        href={safe(v)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {k} ↗
+                      </a>
+                    ) : null,
+                  )
                 )}
               </div>
             </div>
@@ -990,7 +1114,8 @@ function Fields({ kind, d, set, courses = [] }) {
           input("Category", "category", q || resource ? [...levels, "General"] : levels)}
         {resource && input("Resource type", "resourceType", ["video", "ebook", "syllabus"], true)}
         {q && input("Duration (min)", "duration", "number", true)}
-        {(c || q) && input("Price (₹, 0 for free)", "price", "number", true)}
+        {(c || q || l || p || resource) &&
+          input("Optional price (₹; 0 or blank = free)", "price", "number")}
         {c && input("Subject", "subject", "text", true)}
         {p && input("Year", "year", "number", true)}
         {l && input("Type", "type", ["video", "live"])}
@@ -1422,11 +1547,11 @@ export function Admin({ session, studio, editor, goto }) {
                             " · " +
                             date(o.createdAt)
                           : kind === "lectures"
-                            ? [data.courses.find((c) => c._id === o.courseId)?.title, o.type, o.scheduledAt ? new Date(o.scheduledAt).toLocaleString("en-IN") : ""].filter(Boolean).join(" · ")
+                            ? [data.courses.find((c) => c._id === o.courseId)?.title, o.type, o.scheduledAt ? new Date(o.scheduledAt).toLocaleString("en-IN") : "", itemPrice(kind, o) ? "₹" + itemPrice(kind, o) : "Free"].filter(Boolean).join(" · ")
                             : kind === "pyqs"
-                              ? o.category + " · " + o.year
+                              ? o.category + " · " + o.year + " · " + (itemPrice(kind, o) ? "₹" + itemPrice(kind, o) : "Free")
                               : kind === "avResources"
-                                ? resourceTitles[o.resourceType] + " · " + (o.isPublished ? "Published" : "Draft")
+                                ? resourceTitles[o.resourceType] + " · " + (o.isPublished ? "Published" : "Draft") + " · " + (itemPrice(kind, o) ? "₹" + itemPrice(kind, o) : "Free")
                                 : (o.isPublished ? "Published" : "Draft") +
                                 " · ₹" +
                                 (kind === "quizzes" && o.isPaid === false
@@ -1436,7 +1561,7 @@ export function Admin({ session, studio, editor, goto }) {
                   </div>
                   {!["users", "payments"].includes(kind) && (
                     <div className="row" style={{ flexWrap: "wrap" }}>
-                      {admin && ["courses", "quizzes"].includes(kind) && (
+                      {admin && Object.hasOwn(purchaseFields, kind) && (
                         <PriceControl {...{ kind, item: o, run, busy }} />
                       )}
                       {kind === "lectures" && o.type === "live" && safe(o.meetUrl) && <a className="primary" href={safe(o.meetUrl)} target="_blank" rel="noreferrer">Start / join class <ArrowRight /></a>}
