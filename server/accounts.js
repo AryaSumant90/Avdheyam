@@ -150,7 +150,6 @@ export async function account(db, req, res, b) {
   await sessions.insertOne({
     _id: hash(secret),
     userId: user._id,
-    googleVerified: a === "google",
     expires: new Date(Date.now() + 604800000),
   });
   cookie(secret);

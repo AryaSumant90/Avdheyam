@@ -70,11 +70,16 @@ export async function current(req) {
       },
     },
   );
+  return configuredRole(u);
+}
+export function configuredRole(u) {
   if (u && process.env.ADMIN_EMAIL) {
     const owner = isAdminEmail(u.email);
-    if (owner && s.googleVerified) u.role = "admin";
-    if (!owner && u.role === "admin") u.role = "student";
-  } else if (u && process.env.ADMIN_USER_ID === String(u._id)) u.role = "admin";
+    if (owner) u.role = "admin";
+    else if (u.role === "admin") u.role = "student";
+  } else if (u && process.env.ADMIN_USER_ID === String(u._id)) {
+    u.role = "admin";
+  }
   return u;
 }
 export const staff = (u) => ["admin", "teacher"].includes(u?.role);
