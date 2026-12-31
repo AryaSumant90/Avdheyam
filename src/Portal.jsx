@@ -18,7 +18,7 @@ const old = "https://avdheyam-sanskrit-mastry.vercel.app";
 const safe = (url) =>
   /^https:\/\//i.test(url)
     ? url
-    : /^\/api\/portal\?paper=[a-f\d]{24}$/.test(url)
+    : /^\/api\/portal\?(?:paper|asset)=[a-f\d]{24}$/.test(url)
       ? url
       : /^\/uploads\//.test(url)
         ? old + url
@@ -26,6 +26,26 @@ const safe = (url) =>
 const courseFallback = "/hero.webp";
 function thumbnailFallback(e) {
   if (!e.currentTarget.src.endsWith(courseFallback)) e.currentTarget.src = courseFallback;
+}
+export const adminTools = [
+  { label: "Live Courses", section: "lectures", filter: "live", action: "Create live class" },
+  { label: "UGC NET", section: "courses", filter: "UGC_NET", action: "Add UGC NET course" },
+  { label: "Assistant Professor", section: "courses", filter: "ASSISTANT_PROFESSOR", action: "Add course" },
+  { label: "TGT PGT", section: "courses", filter: "TGT_PGT", action: "Add TGT / PGT course" },
+  { label: "Test Series", section: "quizzes", action: "Create quiz", adminOnly: true },
+  { label: "Free Videos", section: "avResources", filter: "video", action: "Add free video" },
+  { label: "E-books", section: "avResources", filter: "ebook", action: "Upload e-book PDF" },
+  { label: "Syllabus", section: "avResources", filter: "syllabus", action: "Upload syllabus PDF" },
+  { label: "Previous Year Papers", section: "pyqs", action: "Upload question paper" },
+];
+export function adminToolUrl(tool, create = false) {
+  if (create && tool.section === "quizzes") return "/admin/quizzes/create";
+  return "/admin?section=" + tool.section +
+    (tool.filter ? "&filter=" + tool.filter : "") +
+    (create ? "&new=1" : "");
+}
+function adminContext(section, filter) {
+  return adminTools.find((t) => t.section === section && (t.filter || "") === filter);
 }
 export const routes = {
   About: "/about",
@@ -415,7 +435,7 @@ export function ResourceLibrary({ session }) {
   );
   return (
     <section className="library" lang="en">
-      <h2>{resourceTitles[currentType]}</h2>
+      <div className="between resourceTitle"><h2>{resourceTitles[currentType]}</h2>{roles(session.user) && <a className="secondary" href={adminToolUrl(adminContext("avResources", currentType), true)}>{adminContext("avResources", currentType).action} <ArrowRight /></a>}</div>
       <div className="tabs resourceTabs">
         {Object.entries(resourceTitles).map(([k, title]) => (
           <a key={k} className={k === currentType ? "active" : ""} href={"/resources?type=" + k}>{title}</a>
@@ -609,7 +629,7 @@ export function Library({ page, session, refresh, goto, start }) {
       </div>
     );
   }
-  if (page === "Courses" && !liveOnly && !targetId && !data?.courses.length && !error)
+  if (page === "Courses" && !liveOnly && !targetId && !data?.courses.length && !error && !roles(session.user))
     return null;
   return (
     <section className="library">
@@ -623,6 +643,16 @@ export function Library({ page, session, refresh, goto, start }) {
             ? "Previous Year Papers"
             : "Published Quizzes"}
       </h2>
+      {roles(session.user) && (kind !== "quizzes" || session.user.role === "admin") && (
+        <div className="row adminLibraryActions">
+          <a className="secondary" href={kind === "quizzes" ? "/admin/quizzes/create" :
+            kind === "pyqs" ? "/admin?section=pyqs&new=1" :
+            liveOnly ? "/admin?section=lectures&filter=live&new=1" :
+            "/admin?section=courses" + (level !== "All" && level !== "Mine" ? "&filter=" + level : "") + "&new=1"}>
+            {kind === "quizzes" ? "Create quiz" : kind === "pyqs" ? "Upload question paper" : liveOnly ? "Create live class" : "Add course"} <ArrowRight />
+          </a>
+        </div>
+      )}
       {session.configured === false && <Notice />}
       <ErrorBox msg={error} />
       {detail ? (
@@ -644,6 +674,7 @@ export function Library({ page, session, refresh, goto, start }) {
           {detail.lectures.map((l) => (
             <div key={l._id} className="item">
               <b>{l.title}</b>
+              {l.type === "live" && l.scheduledAt && <p>Scheduled: {new Date(l.scheduledAt).toLocaleString("en-IN")}</p>}
               <p>{l.description}</p>
               <div className="row actions">
                 {[
@@ -832,17 +863,38 @@ function Fields({ kind, d, set, courses = [] }) {
         {l && input("Type", "type", ["video", "live"])}
         {l && input("Order", "order", "number")}
       </div>
-      {c && input("Thumbnail link", "thumbnail", "url")}
+      {c && (
+        <>
+          {d.thumbnail?.startsWith("/api/") ? <p>Thumbnail on file. Upload to replace it.</p> : input("Thumbnail HTTPS link", "thumbnail", "url")}
+          <label>Or upload thumbnail · JPG, PNG, WebP up to 1.5 MB
+            <input type="file" name="thumbnailFile" accept="image/jpeg,image/png,image/webp" />
+          </label>
+        </>
+      )}
       {resource && (
         <>
-          {input("Public HTTPS video or document link", "fileUrl", "url", true)}
-          <p>Only add links you have permission to share publicly.</p>
+          {d.resourceType === "video" ? input("Public HTTPS video link", "fileUrl", "url", true) : (
+            <>
+              {d.fileUrl?.startsWith("/api/") ? <p>PDF on file. Upload to replace it.</p> : input("Public PDF link (optional if uploading)", "fileUrl", "url")}
+              <label>Upload PDF · up to 3 MB
+                <input type="file" name="paper" accept="application/pdf" />
+              </label>
+            </>
+          )}
+          <p>Only add material you have permission to share publicly.</p>
         </>
       )}
       {l && (
         <>
-          {input("Video link", "videoUrl", "url")}
-          {input("Meeting link", "meetUrl", "url")}
+          {d.type === "live" && (
+            <>
+              {input("Class date and time (your local time)", "scheduledAt", "datetime-local")}
+              <a className="link" href="https://meet.google.com/new" target="_blank" rel="noreferrer">Create a Google Meet meeting <ArrowRight /></a>
+              <p>Copy the meeting link here. Use your meeting provider's host controls to teach live.</p>
+            </>
+          )}
+          {input("Video / recording link", "videoUrl", "url")}
+          {input("Meeting link", "meetUrl", "url", d.type === "live")}
           {input("Notes link", "notesUrl", "url")}
           <label>
             <input
@@ -870,6 +922,18 @@ function Fields({ kind, d, set, courses = [] }) {
     </>
   );
 }
+const localDateTime = (value) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.valueOf())) return "";
+  return new Date(d.valueOf() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+};
+const fileBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.split(",")[1]);
+  reader.onerror = () => reject(Error("Unable to read file"));
+  reader.readAsDataURL(file);
+});
 const defaults = {
   price: 0,
   level: "UG",
@@ -879,6 +943,14 @@ const defaults = {
   type: "video",
   year: new Date().getFullYear(),
 };
+function preset(kind, scope) {
+  return {
+    ...defaults,
+    ...(kind === "courses" && scope ? { level: scope === "TGT_PGT" ? "TGT" : scope } : {}),
+    ...(kind === "lectures" && scope === "live" ? { type: "live" } : {}),
+    ...(kind === "avResources" && ["video", "ebook", "syllabus"].includes(scope) ? { resourceType: scope } : {}),
+  };
+}
 function PriceControl({ item, kind, run, busy }) {
   const [editing, toggle] = state(false),
     [value, change] = state(
@@ -923,8 +995,15 @@ function PriceControl({ item, kind, run, busy }) {
   );
 }
 export function Admin({ session, studio, editor, goto }) {
+  const params = new URLSearchParams(location.search);
+  const sections = ["courses", "lectures", "pyqs", "avResources", ...(session.user.role === "admin" ? ["quizzes", "users", "payments"] : [])];
+  const initialSection = params.get("section");
+  const requestedScope = params.get("filter") || "";
+  const allowedScopes = initialSection === "courses" ? [...levels, "TGT_PGT"] : initialSection === "lectures" ? ["live"] : initialSection === "avResources" ? ["video", "ebook", "syllabus"] : [];
+  const [scope, setScope] = state(() => sections.includes(initialSection) && allowedScopes.includes(requestedScope) ? requestedScope : "");
   const [data, set] = state(null),
     [kind, tab] = state(() => {
+      if (sections.includes(initialSection)) return initialSection;
       const segment = location.pathname.split("/")[2];
       return segment === "pyq"
         ? "pyqs"
@@ -954,25 +1033,26 @@ export function Admin({ session, studio, editor, goto }) {
   }
   effect(() => {
     run(async () => {});
-    if (["/admin/pyq/create", "/admin/courses/new"].includes(location.pathname))
-      form({ ...defaults });
+    if (["/admin/pyq/create", "/admin/courses/new"].includes(location.pathname) || (params.get("new") === "1" && ["courses", "lectures", "avResources", "pyqs"].includes(kind)))
+      form(preset(kind, scope));
   }, []);
   const admin = session.user?.role === "admin";
   async function save(e) {
     e.preventDefault();
-    const publish = e.nativeEvent.submitter.value !== "draft",
-      file = e.currentTarget.elements.paper?.files?.[0];
+    const publish = e.nativeEvent.submitter?.value !== "draft",
+      file = e.currentTarget.elements.paper?.files?.[0],
+      image = e.currentTarget.elements.thumbnailFile?.files?.[0];
     run(async () => {
       const fields = { ...d, isPublished: publish };
       if (file) {
         if (file.size > 3000000) throw Error("Use a PDF under 3 MB or a link.");
-        fields.pdf = await new Promise((resolve, reject) => {
-          let f = new FileReader();
-          f.onload = () => resolve(f.result.split(",")[1]);
-          f.onerror = () => reject(Error("Unable to read file"));
-          f.readAsDataURL(file);
-        });
+        fields.pdf = await fileBase64(file);
       }
+      if (image) {
+        if (image.size > 1500000) throw Error("Use a thumbnail under 1.5 MB.");
+        fields.thumbnailData = await fileBase64(image);
+      }
+      if (kind === "lectures") fields.scheduledAt = d.type === "live" && d.scheduledAt ? new Date(d.scheduledAt).toISOString() : null;
       await request("save", { kind, id: d._id, data: fields });
       form(null);
     });
@@ -992,12 +1072,15 @@ export function Admin({ session, studio, editor, goto }) {
         editor({ ...q, record: o });
       });
     const row = { ...defaults, ...o };
+    if (kind === "lectures") row.scheduledAt = localDateTime(o.scheduledAt);
     for (const k of ["thumbnail", "fileUrl", "videoUrl", "meetUrl", "notesUrl"])
       if (row[k]) row[k] = safe(row[k]);
     form(row);
   }
   const [roleFilter, filterRole] = state("All");
+  const context = adminContext(kind, scope);
   const items = (data?.[kind] || [])
+    .filter((o) => !scope || (kind === "courses" ? (scope === "TGT_PGT" ? ["TGT", "PGT"].includes(o.level) : o.level === scope) : kind === "lectures" ? o.type === scope : kind === "avResources" ? o.resourceType === scope : true))
     .filter(
       (o) => kind !== "users" || roleFilter === "All" || o.role === roleFilter,
     )
@@ -1012,7 +1095,8 @@ export function Admin({ session, studio, editor, goto }) {
       <div className="between adminTitle">
         <div>
           <div className="eyebrow">{session.user.role} WORKSPACE</div>
-          <h2>Admin panel</h2>
+          <h2>{context ? context.label + " · Admin" : "Admin panel"}</h2>
+          {context && <a className="link" href="/admin">← All admin tools</a>}
         </div>
         {admin && (
           <button className="primary" onClick={studio}>
@@ -1021,7 +1105,21 @@ export function Admin({ session, studio, editor, goto }) {
           </button>
         )}
       </div>
-      {admin && data?.users && (
+      {!params.get("section") && !d && (
+        <section className="adminBrowseTools" aria-label="Manage Browse sections">
+          <h3>Browse · Admin tools</h3>
+          <div className="browseGrid">
+            {adminTools.filter((t) => !t.adminOnly || admin).map((t) => (
+              <div className="panel adminQuickCard" key={t.label}>
+                <b>{t.label}</b>
+                <a className="link" href={adminToolUrl(t, true)}>{t.action} <ArrowRight /></a>
+                <a className="link" href={adminToolUrl(t)}>Manage records</a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {admin && data?.users && !params.get("section") && (
         <div className="grid metrics">
           {[
             ["Students", data.users.filter((x) => x.role === "student").length],
@@ -1042,7 +1140,7 @@ export function Admin({ session, studio, editor, goto }) {
           ))}
         </div>
       )}
-      {admin && data?.users && (
+      {admin && data?.users && !params.get("section") && (
         <p>Summary of the latest 500 users and payments.</p>
       )}
       <div className="tabs">
@@ -1052,6 +1150,7 @@ export function Admin({ session, studio, editor, goto }) {
             key={k}
             onClick={() => {
               tab(k);
+              setScope("");
               form(null);
               find("");
               say("");
@@ -1103,12 +1202,13 @@ export function Admin({ session, studio, editor, goto }) {
                 value={term}
                 onChange={(e) => find(e.target.value)}
               />
+              {kind === "quizzes" && admin && <a className="primary" href="/admin/quizzes/create">Create quiz <Sparkles /></a>}
               {!["users", "payments", "quizzes"].includes(kind) && (
                 <button
                   className="secondary"
-                  onClick={() => form({ ...defaults })}
+                  onClick={() => form(preset(kind, scope))}
                 >
-                  + Add
+                  {context?.action || "+ Add"}
                 </button>
               )}
             </div>
@@ -1129,8 +1229,7 @@ export function Admin({ session, studio, editor, goto }) {
                             " · " +
                             date(o.createdAt)
                           : kind === "lectures"
-                            ? data.courses.find((c) => c._id === o.courseId)
-                                ?.title
+                            ? [data.courses.find((c) => c._id === o.courseId)?.title, o.type, o.scheduledAt ? new Date(o.scheduledAt).toLocaleString("en-IN") : ""].filter(Boolean).join(" · ")
                             : kind === "pyqs"
                               ? o.category + " · " + o.year
                               : kind === "avResources"
@@ -1147,6 +1246,8 @@ export function Admin({ session, studio, editor, goto }) {
                       {admin && ["courses", "quizzes"].includes(kind) && (
                         <PriceControl {...{ kind, item: o, run, busy }} />
                       )}
+                      {kind === "lectures" && o.type === "live" && safe(o.meetUrl) && <a className="primary" href={safe(o.meetUrl)} target="_blank" rel="noreferrer">Start / join class <ArrowRight /></a>}
+                      {kind === "avResources" && safe(o.fileUrl) && <a className="link" href={safe(o.fileUrl)} target="_blank" rel="noreferrer">Preview</a>}
                       <button
                         className="link"
                         disabled={busy}
