@@ -3,13 +3,18 @@
   --gold: #ad561d;
   --cream: #fffbf4;
   --line: #e8dfd1;
+  --glass-surface: rgba(255, 253, 249, 0.76);
+  --glass-edge: rgba(255, 255, 255, 0.88);
   --serif: "Playfair Display Variable", "Noto Serif Devanagari", serif;
   color: var(--navy);
   font:
     16px "DM Sans Variable",
     "Noto Serif Devanagari",
     sans-serif;
-  background: #fffcf7;
+  background:
+    radial-gradient(ellipse 48rem 34rem at 5% 15%, #d6a76b1c, transparent 72%),
+    radial-gradient(ellipse 42rem 38rem at 100% 58%, #6087a20f, transparent 72%),
+    #fffcf7;
 }
 * {
   box-sizing: border-box;
@@ -1183,4 +1188,60 @@ html { scroll-padding-top: calc(var(--site-header-height) + 14px); }
   .siteHeader .headerAccount { padding: 0; }
   .siteHeader .headerAccount strong { width: 36px; height: 36px; }
   .siteHeader .headerNav.show { right: 12px; width: calc(100% - 24px); }
+}
+
+.siteHeader {
+  background: rgba(255, 253, 249, 0.82);
+  border-bottom-color: rgba(233, 223, 208, 0.7);
+  box-shadow: 0 8px 28px #2a1a0c12;
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.siteHeader .headerNav.show {
+  background: rgba(255, 253, 249, 0.88);
+  border-color: var(--glass-edge);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.siteHeader .headerIcon,
+.carouselArrow,
+.pin,
+.tag,
+.browseSection .browseTile {
+  background-color: var(--glass-surface);
+  border-color: var(--glass-edge);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+article,
+.panel {
+  background-color: var(--glass-surface);
+  border-color: var(--glass-edge);
+  box-shadow:
+    0 12px 32px #102e500d,
+    inset 0 1px 0 #ffffffc7;
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+.browseSection .browseTile:hover,
+.browseSection .browseTile:focus-visible {
+  background-color: rgba(255, 244, 223, 0.86);
+  border-color: rgba(191, 133, 71, 0.65);
+}
+.daily {
+  background-color: rgba(255, 245, 228, 0.78);
+  border-color: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+.posterSave,
+.showcase .carouselArrow {
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  backdrop-filter: blur(14px) saturate(145%);
+}
+.guru {
+  background: rgba(16, 46, 80, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
 }
