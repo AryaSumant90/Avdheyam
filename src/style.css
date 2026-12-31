@@ -1469,6 +1469,140 @@ html[data-theme="dark"] .featureManager small {
 html[data-theme="dark"] .checkoutNote {
   color: #d4bb97;
 }
+html[data-theme="dark"] .tag,
+html[data-theme="dark"] .siteFoot b,
+html[data-theme="dark"] .accountEmpty b,
+html[data-theme="dark"] .accountEnrollmentTitle,
+html[data-theme="dark"] .adminMetric > strong,
+html[data-theme="dark"] .adminRecordInfo b,
+html[data-theme="dark"] .resourceCard:hover,
+html[data-theme="dark"] .paths .resourceCard:hover {
+  color: #e7edf5;
+}
+html[data-theme="dark"] .info .banner {
+  background:
+    linear-gradient(95deg, #172332f5 13%, #172332e8 44%, #17233245 90%),
+    url(/hero.webp) right 57% / 70% auto no-repeat;
+  border-color: #354458;
+}
+html[data-theme="dark"] .info .banner p,
+html[data-theme="dark"] .info p,
+html[data-theme="dark"] .paths p,
+html[data-theme="dark"] .info li,
+html[data-theme="dark"] .purchaseEntryInfo p,
+html[data-theme="dark"] .accountQuickLinks small,
+html[data-theme="dark"] .adminMetric > span,
+html[data-theme="dark"] .adminMetric > small,
+html[data-theme="dark"] .adminQuickCard p,
+html[data-theme="dark"] .adminRecordsHeading p,
+html[data-theme="dark"] .adminTabs button {
+  color: #c0cad7;
+}
+html[data-theme="dark"] .info aside,
+html[data-theme="dark"] .aboutMeaning,
+html[data-theme="dark"] .homeFounder,
+html[data-theme="dark"] .browseTile,
+html[data-theme="dark"] .accountSection,
+html[data-theme="dark"] .accountEmpty,
+html[data-theme="dark"] .accountEnrollment,
+html[data-theme="dark"] .accountQuickLinks a,
+html[data-theme="dark"] .purchaseEntry,
+html[data-theme="dark"] .adminTitle,
+html[data-theme="dark"] .adminMetrics .adminMetric,
+html[data-theme="dark"] .adminBrowseTools,
+html[data-theme="dark"] .adminQuickCard,
+html[data-theme="dark"] .adminTabs {
+  background: #1a2634;
+  border-color: #354458;
+}
+html[data-theme="dark"] .info blockquote,
+html[data-theme="dark"] .reach a,
+html[data-theme="dark"] .paths .tabs a,
+html[data-theme="dark"] .resourceTabs a,
+html[data-theme="dark"] .browseStaffActions,
+html[data-theme="dark"] .browseIcon,
+html[data-theme="dark"] .accountEmptyIcon,
+html[data-theme="dark"] .purchaseStatus,
+html[data-theme="dark"] .adminLoading,
+html[data-theme="dark"] .adminActionSecondary,
+html[data-theme="dark"] .adminTabCount {
+  background: #2a3747;
+  color: #f0c58f;
+}
+html[data-theme="dark"] .aboutVerse span,
+html[data-theme="dark"] .aboutMeaning b,
+html[data-theme="dark"] .aboutMeaning div,
+html[data-theme="dark"] .accountLogout,
+html[data-theme="dark"] .accountQuickLinks a > svg:first-child {
+  color: #efbd80;
+}
+html[data-theme="dark"] .browseTile:hover,
+html[data-theme="dark"] .browseTile:focus-visible,
+html[data-theme="dark"] .accountEnrollment:hover,
+html[data-theme="dark"] .accountQuickLinks a:hover {
+  background: #273649;
+  color: #f0c58f;
+}
+html[data-theme="dark"] .browseTile,
+html[data-theme="dark"] .browseTile:hover,
+html[data-theme="dark"] .browseTile:focus-visible,
+html[data-theme="dark"] .accountQuickLinks a {
+  color: #e7edf5;
+}
+html[data-theme="dark"] .paths .tabs a.active,
+html[data-theme="dark"] .reach a:hover {
+  background: #c17a37;
+  color: #171d26;
+}
+html[data-theme="dark"] .accountHero {
+  background: linear-gradient(125deg, #202d3d, #182230 72%);
+  border-color: #354458;
+}
+html[data-theme="dark"] .accountEmptyIcon {
+  color: #efbd80;
+}
+html[data-theme="dark"] .accountQuickLinks small,
+html[data-theme="dark"] .adminMetric > small {
+  color: #aab6c4;
+}
+html[data-theme="dark"] .purchasePending,
+html[data-theme="dark"] .purchasePaid,
+html[data-theme="dark"] .results .s1,
+html[data-theme="dark"] .results .correctLine {
+  background: #193c32;
+  color: #a7e4c8;
+}
+html[data-theme="dark"] .results .s2 {
+  background: #452b2b;
+  color: #ffc0b5;
+}
+html[data-theme="dark"] .results .s3 {
+  background: #423821;
+  color: #f0d58e;
+}
+html[data-theme="dark"] .focusRow div,
+html[data-theme="dark"] .answerLine {
+  color: #c0cad7;
+}
+html[data-theme="dark"] .answerLine {
+  background: #263446;
+}
+html[data-theme="dark"] .answer.chosen {
+  background: #25364a;
+  border-color: #8aa6c3;
+}
+html[data-theme="dark"] .adminActionSecondary:hover {
+  background: #344457;
+  color: #f4d4aa;
+}
+html[data-theme="dark"] .adminTabs button.active {
+  background: #c17a37;
+  color: #171d26;
+}
+html[data-theme="dark"] .adminTabs button.active .adminTabCount {
+  color: #171d26;
+  background: #ffffff80;
+}
 
 @media (max-width: 650px) {
   .welcomeThemeToggle {
