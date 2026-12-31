@@ -1,3 +1,4 @@
+import { readPaper } from "./paper";
 import {Browse} from "./Shelves";
 import Analysis, { report } from "./Analysis";
 import { buildQuiz, sizes } from "./quizBatch";
@@ -102,8 +103,8 @@ async function agent(data, signal) {
       ...data,
     }),
   });
-  const d = await r.json();
-  if (!r.ok) throw Error(d.error);
+  const d = await r.json().catch(() => ({error:"The AI service timed out. Retry to continue."}));
+  if (!r.ok || d.error) throw Object.assign(Error(d.error || "Generation failed."),{status:r.status});
   return d;
 }
 const shloka =
@@ -1050,7 +1051,7 @@ function Tutor({ api, open, close }) {
   );
 }
 const quizNotesLimit = 100000;
-async function extract(file) {
+async function extract(file, progress, signal) {
   if (file.size > 8000000) throw Error("Choose a file under 8 MB.");
   if (file.name.toLowerCase().endsWith(".txt")) return file.text();
   const pdf = await import("pdfjs-dist");
@@ -1058,28 +1059,68 @@ async function extract(file) {
     await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
   ).default;
   const task = pdf.getDocument({ data: await file.arrayBuffer() });
-  let s = "";
+  let s = "",
+    scanner;
   try {
     const doc = await task.promise;
     for (let i = 1; i <= doc.numPages && s.length <= quizNotesLimit; i++) {
+      signal.throwIfAborted();
       const page = await doc.getPage(i);
-      s +=
-        (await page.getTextContent()).items.map((o) => o.str).join(" ") + "\n";
+      let text = (await page.getTextContent()).items
+        .map((o) => o.str)
+        .join(" ");
+      if (text.replace(/\s/g, "").length < 35) {
+        progress("Scanning " + i + " / " + doc.numPages + "…");
+        scanner ??= await (await import("./scan")).scanner();
+        signal.throwIfAborted();
+        const recognized = await scanner.read(page);
+        if (recognized.trim().length > text.trim().length) text = recognized;
+      }
+      page.cleanup();
+      s += text + "\n";
     }
   } finally {
+    await scanner?.close();
     await task.destroy();
   }
-  if (!s.trim()) throw Error("No text found. Use a text PDF or paste notes.");
+  if (!s.trim())
+    throw Error("No readable text. Try a clearer scan or paste notes.");
   return s;
 }
 function Studio({ api, editor, start, db, update }) {
   const [topic, type] = state(""),
     [notes, write] = state(""),
-    [count, num] = state(5),
+    [amount, num] = state("Auto"),
     [level, set] = state("Beginner"),
     [language, lang] = state("English"),
     [busy, wait] = state(""),
     [msg, say] = state("");
+  const [automatic, auto] = state(true);
+  const count = amount === "Auto" ? 5 : Number(amount);
+  const [filename, setFilename] = state("");
+  const paper = React.useMemo(() => readPaper(notes), [notes]);
+  function importPaper(n, source = paper, name = filename, truncated = false) {
+    editor({
+      title: (topic.trim() || name || "Sanskrit practice paper").slice(0, 200),
+      questions: source.questions.slice(0, n),
+      importInfo: [
+        truncated ? "Only the first 100,000 characters were read." : "",
+        source.skipped.length
+          ? "Skipped unclear question numbers: " +
+            source.skipped.slice(0, 20).join(", ")
+          : "",
+        source.questions.length > n
+          ? "Imported the first " +
+            n +
+            " of " +
+            source.questions.length +
+            " recognized questions."
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+  }
   const [partial, saveBatch] = state(null);
   const controller = React.useRef(null);
   effect(() => () => controller.current?.abort(), []);
@@ -1093,17 +1134,18 @@ function Studio({ api, editor, start, db, update }) {
   };
   const signature = JSON.stringify(settings);
   const saved = partial?.signature === signature ? partial.quiz : undefined;
-  async function generate() {
+  async function generate(input = settings) {
+    const jobSignature = JSON.stringify(input);
     const job = new AbortController();
     controller.current = job;
     wait("Generating…");
     say("");
     try {
       const quiz = await buildQuiz(
-        settings,
+        input,
         agent,
-        (quiz) => saveBatch({ signature, quiz }),
-        saved,
+        (quiz) => saveBatch({ signature: jobSignature, quiz }),
+        jobSignature === signature ? saved : undefined,
         job.signal,
       );
       if (!job.signal.aborted) editor(quiz);
@@ -1140,6 +1182,37 @@ function Studio({ api, editor, start, db, update }) {
                 maxLength={500}
               />
             </label>
+            <div className="row options">
+              {[
+                ["Questions", amount, ["Auto", ...sizes], num],
+                ["Level", level, levels, set],
+                ["Language", language, ["English", "Hindi", "Sanskrit"], lang],
+              ].map(([label, value, items, fn]) => (
+                <label key={label}>
+                  {label}
+                  <select value={value} onChange={(e) => fn(e.target.value)}>
+                    {items.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                style={{ width: 18, height: 18, margin: 0 }}
+                checked={automatic}
+                onChange={(e) => auto(e.target.checked)}
+              />
+              Create draft on upload
+            </label>
+            <p>
+              Auto imports up to 125 marked questions. For other PDFs, Auto
+              sends excerpts to AI for 5 new questions. Pick a number above to
+              change the count. Scanned pages may take longer. Review before
+              publishing.
+            </p>
             <label>
               Source notes · optional
               <textarea
@@ -1166,12 +1239,43 @@ function Studio({ api, editor, start, db, update }) {
                     wait("Reading…");
                     say("");
                     try {
-                      let s = await extract(file);
-                      write(s.slice(0, quizNotesLimit));
-                      if (s.length > quizNotesLimit)
-                        say("Only the first 100,000 characters were imported.");
+                      const job = new AbortController();
+                      controller.current = job;
+                      const s = await extract(file, wait, job.signal);
+                      job.signal.throwIfAborted();
+                      const text = s.slice(0, quizNotesLimit);
+                      const name = file.name
+                        .replace(/\.(pdf|txt)$/i, "")
+                        .replace(/[-_]+/g, " ");
+                      write(text);
+                      setFilename(name);
+                      const truncated = s.length > quizNotesLimit;
+                      if (!text.trim())
+                        throw Error("No readable text in this file.");
+                      const detected = readPaper(text);
+                      if (automatic && detected.questions.length) {
+                        importPaper(
+                          amount === "Auto" ? 125 : count,
+                          detected,
+                          name,
+                          truncated,
+                        );
+                      } else if (
+                        automatic && /\.pdf$/i.test(file.name) &&
+                        api.enabled !== false &&
+                        !truncated
+                      ) {
+                        await generate({ ...settings, notes: text });
+                      } else if (truncated)
+                        say(
+                          "Only the first 100,000 characters were imported. Review the notes before generating.",
+                        );
                     } catch (err) {
-                      say(err.message);
+                      say(
+                        err.name === "AbortError"
+                          ? "Import stopped."
+                          : err.message,
+                      );
                     } finally {
                       wait("");
                     }
@@ -1180,24 +1284,41 @@ function Studio({ api, editor, start, db, update }) {
               </label>
               {notes.length}/{quizNotesLimit}
             </div>
-            <div className="row options">
-              {[
-                ["Questions", count, sizes, (v) => num(+v)],
-                ["Level", level, levels, set],
-                ["Language", language, ["English", "Hindi", "Sanskrit"], lang],
-              ].map(([label, value, items, fn]) => (
-                <label key={label}>
-                  {label}
-                  <select value={value} onChange={(e) => fn(e.target.value)}>
-                    {items.map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
             <Code api={api} />
           </fieldset>
+          {paper.questions.length > 0 && (
+            <div className="panel" style={{ padding: 16, marginTop: 16 }}>
+              <b>{paper.questions.length} questions with answers detected</b>
+              <p>
+                Import in paper order with the original options and answers. No
+                AI needed. Check PDF spelling and answer keys before publishing.
+              </p>
+              {!!paper.skipped.length && (
+                <p>
+                  Skipped unclear items: {paper.skipped.slice(0, 20).join(", ")}
+                  {paper.skipped.length > 20 ? "…" : ""}
+                </p>
+              )}
+              <button
+                className="primary"
+                disabled={!!busy}
+                onClick={() => importPaper(count)}
+              >
+                Import {Math.min(count, paper.questions.length)} questions
+              </button>
+              {paper.questions.length > count &&
+                paper.questions.length <= 125 && (
+                  <button
+                    className="link"
+                    style={{ marginTop: 12 }}
+                    disabled={!!busy}
+                    onClick={() => importPaper(paper.questions.length)}
+                  >
+                    Import all {paper.questions.length} questions <ArrowRight />
+                  </button>
+                )}
+            </div>
+          )}
           <p>
             {api.enabled
               ? "Generating sends your topic and notes to the configured AI provider. Review each answer."
@@ -1208,30 +1329,35 @@ function Studio({ api, editor, start, db, update }) {
             <button
               className="primary"
               disabled={!!busy || !api.enabled || !(topic + notes).trim()}
-              onClick={generate}
+              onClick={() => generate()}
             >
               <Sparkles />
               {busy ||
                 (saved?.questions.length
                   ? "Resume generation"
-                  : "Generate & autofill")}
+                  : paper.questions.length
+                    ? "Generate new questions with AI"
+                    : "Generate & autofill")}
             </button>
             <button
               className="secondary"
               disabled={!!busy}
-              onClick={() =>
-                editor({ title: "My quiz", questions: [blank()] })
-              }
+              onClick={() => editor({ title: "My quiz", questions: [blank()] })}
             >
               <Plus /> Build manually
             </button>
           </div>
-          {busy === "Generating…" && (
+          {!busy && saved?.questions.length > 0 && (
+            <button className="link" onClick={() => editor(saved)}>
+              Review {saved.questions.length} completed questions
+            </button>
+          )}
+          {busy && (
             <button
               className="link"
               onClick={() => controller.current?.abort()}
             >
-              Pause
+              {busy === "Generating…" ? "Pause" : "Stop import"}
             </button>
           )}
           {(busy === "Generating…" || saved) && (
@@ -1298,6 +1424,7 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
         <ArrowLeft /> Quizzes
       </button>
       <h2>Review quiz · {qs.length} questions</h2>
+      {draft.importInfo && <p role="status">{draft.importInfo}</p>}
       <label>
         Quiz title
         <input
@@ -1312,7 +1439,7 @@ function Editor({ draft, edit, db, update, start, studio, staff, goto }) {
       {qs.map((q, i) => (
         <div key={i} className="panel">
           <div className="between">
-            <b>Question {i + 1}</b>
+            <b>Question {i + 1}{q.sourceNumber && " · PDF #"+q.sourceNumber}</b>
             <button
               aria-label="Remove question"
               disabled={qs.length === 1}

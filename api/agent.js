@@ -94,9 +94,9 @@ export default async function handler(req, res) {
     count > 15 ||
     !Number.isInteger(total) ||
     total < count ||
-    total > 100 ||
+    total > 125 ||
     !Array.isArray(previous) ||
-    previous.length > 100 ||
+    previous.length > 125 ||
     previous.some((q) => typeof q !== "string" || q.length > 120) ||
     !["Hindi", "English", "Sanskrit"].includes(language) ||
     !["Beginner", "Intermediate", "Advanced"].includes(level)
@@ -114,7 +114,9 @@ export default async function handler(req, res) {
         ' distinct, accurate Sanskrit MCQs on the requested topic. Base on supplied notes if present. This is one batch of a larger test. Cover a fresh subtopic, avoid repeating or paraphrasing previous questions, and do not number questions. Return {"title":"short quiz title","questions":[{"topic":"short subtopic","question":"...","options":["A","B","C","D"],"correct":0,"why":"brief teaching explanation"}]}. Use four distinct answers with one correct, vary zero-based correct index.'
       : 'Never generate quizzes, tests or question banks. Answer only individual Sanskrit study questions with a concise explanation and example. Return {"answer":"plain text"}');
   const deadline = Date.now() + 50000;
-  let limited = false;
+  let limited = false,
+    denied = false,
+    oversized = false;
   for (const [key, url, model] of providers) {
     if ((cooldown.get(model) || 0) > Date.now()) {
       limited = true;
@@ -143,7 +145,7 @@ export default async function handler(req, res) {
               ),
             },
           ],
-          max_tokens: quiz ? 6000 : 750,
+          max_tokens: quiz ? Math.min(6000, 1000 + count * 520) : 750,
           response_format: { type: "json_object" },
         }),
         signal: AbortSignal.timeout(Math.min(remaining, quiz ? 22000 : 10000)),
@@ -156,23 +158,33 @@ export default async function handler(req, res) {
             Date.now() + 1000 * (Number(r.headers.get("retry-after")) || 60),
           );
         }
-        if (r.status === 401 || r.status === 403)
-          return fail(502, "Check provider credentials or model access.");
+        if (r.status === 401 || r.status === 403) denied = true;
+        if (r.status === 413) oversized = true;
         continue;
       }
       const data = JSON.parse((await r.json()).choices[0].message.content);
       if (!quiz && typeof data.answer === "string")
         return res.json({ answer: data.answer });
-      if (
-        quiz &&
-        Array.isArray(data.questions) &&
-        data.questions.length === count &&
-        data.questions.every(valid) &&
-        new Set(data.questions.map((q) => q.question.trim())).size === count
-      )
+      if (!quiz || !Array.isArray(data.questions)) continue;
+      const seen = new Set(previous.map((q) => q.trim()));
+      const accepted = data.questions
+        .filter((q) => {
+          if (
+            !valid(q) ||
+            seen.has(q.question.trim()) ||
+            q.question.length > 3000 ||
+            q.options.some((o) => o.length > 1000) ||
+            q.why.length > 3000
+          )
+            return false;
+          seen.add(q.question.trim());
+          return true;
+        })
+        .slice(0, count);
+      if (accepted.length)
         return res.json({
           title: typeof data.title === "string" ? data.title : topic,
-          questions: data.questions.map(
+          questions: accepted.map(
             ({ question, options, correct, why, topic }) => ({
               topic: typeof topic === "string" ? topic.slice(0, 100) : "",
               question,
@@ -186,10 +198,18 @@ export default async function handler(req, res) {
       continue;
     }
   }
+  if (oversized)
+    return fail(
+      502,
+      "The provider could not fit this excerpt. Retry with a shorter passage.",
+    );
   if (limited)
     return fail(429, "Models are busy. Please retry after a minute.");
+  if (denied) return fail(503, "Check provider credentials or model access.");
   return fail(
     502,
-    "Incomplete AI response. Try fewer questions or shorter notes.",
+    quiz
+      ? "No usable questions returned. Retry to continue or import a paper with marked answers."
+      : "No answer returned. Try again.",
   );
 }

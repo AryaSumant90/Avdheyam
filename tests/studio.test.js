@@ -74,3 +74,72 @@ test("100-question mixed bank and resumable AI batches with duplicate filtering"
   const result = await run();
   assert.deepEqual(result.questions, all);
 });
+
+import { readPaper } from "../src/paper.js";
+test("keyed paper import keeps numbering and skips ambiguous answers", () => {
+  const paper = readPaper(
+    "1. एकम् (a) A (b) B (c) C (d) D Answer: (c) 2. Missing (a) A (b) B (c) C (d) D\n3 . त्रीणि (a) A (b) B (c) C (d) D ExamBharo exambharo.com · previous papers Page 1 of 2\nउत्तर: (b) 4. Duplicate (a) A (b) A (c) C (d) D Answer: (d)",
+  );
+  assert.deepEqual(paper.skipped, [2, 4]);
+  assert.deepEqual(
+    paper.questions.map((q) => [q.sourceNumber, q.correct, q.options[3]]),
+    [
+      [1, 2, "D"],
+      [3, 1, "D"],
+    ],
+  );
+});
+test("long Sanskrit notes use bounded excerpts and recover partial batches", async () => {
+  const notes = "START" + "अ".repeat(99992) + "END";
+  const calls = [];
+  let n = 0;
+  const result = await buildQuiz(
+    { notes, count: 100, language: "Sanskrit" },
+    async (b) => {
+      calls.push(b);
+      if (calls.length === 1)
+        throw Object.assign(Error("timeout"), { status: 504 });
+      return {
+        title: "Test",
+        questions: Array.from(
+          { length: calls.length === 2 ? 2 : b.count },
+          () => ({ question: "Question number " + ++n }),
+        ),
+      };
+    },
+    () => {},
+  );
+  assert.equal(result.questions.length, 100);
+  assert.ok(calls[0].notes.startsWith("START"));
+  assert.ok(calls.at(-1).notes.endsWith("END"));
+  assert.equal(calls[1].count, 3);
+  assert.ok(
+    calls.every(
+      (c) => c.count <= 5 && c.notes.length <= 3000 && c.previous.length <= 8,
+    ),
+  );
+});
+test("125-question option, separate answer key and contradictory answers", async () => {
+  const { sizes } = await import("../src/quizBatch.js");
+  assert.equal(Math.max(...sizes), 125);
+  const { questions, skipped } = readPaper(
+    "Q1. One? A. first B. second C. third D. fourth Q2. Two? (a) red (b) green (c) blue (d) white Answer: (d)\nAnswer Key: 1-B 2-C",
+  );
+  assert.equal(questions.length, 1);
+  assert.equal(questions[0].correct, 1);
+  assert.deepEqual(skipped, [2]);
+  let i = 0;
+  const result = await buildQuiz(
+    { count: 125, language: "Sanskrit", notes: "नमः".repeat(9000) },
+    async ({ count, total }) => {
+      assert.equal(total, 125);
+      return {
+        questions: Array.from({ length: count }, () => ({
+          question: "Test " + ++i,
+        })),
+      };
+    },
+    () => {},
+  );
+  assert.equal(result.questions.length, 125);
+});

@@ -147,6 +147,14 @@ test(
     assert.equal(await generate(student), 403);
     assert.equal((await generate(teacher)).questions.length, 5);
     assert.equal(new Set(models).size, 4);
+    const originalQuestions = data.questions;
+    data.questions = [
+      originalQuestions[0],
+      originalQuestions[0],
+      { question: "Invalid" },
+      originalQuestions[1],
+    ];
+    assert.equal((await generate(teacher)).questions.length, 2);
     fake.mock.restore();
     data.questions = bank(
       courses.flatMap((c) => c.lessons),
@@ -267,14 +275,16 @@ test(
     assert.equal(await db.collection("avUploads").countDocuments({}), 0);
     const lessons = () =>
       call(student, "open", { id: course.id, kind: "courses" });
-    assert.equal((await lessons()).lectures.length, 0);
+    const lockedPreview=(await lessons()).lectures[0];
+    assert.equal(lockedPreview.locked,true);
+    assert.equal(lockedPreview.videoUrl,undefined);
     await db
       .collection("users")
       .updateOne(
         { email: user.email },
         { $addToSet: { enrolledCourses: course.id.toString() } },
       );
-    assert.equal((await lessons()).lectures.length, 1);
+    assert.equal((await lessons()).lectures[0].videoUrl, "https://example.org/video");
     const batch = await Promise.all(
       Array.from({ length: 1000 }, () => call("", "catalog")),
     );

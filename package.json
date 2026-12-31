@@ -12,6 +12,8 @@
     "@fontsource-variable/dm-sans": "^6.0.1",
     "@fontsource-variable/playfair-display": "^6.0.1",
     "@fontsource/noto-serif-devanagari": "^6.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/san": "^1.0.0",
     "bcryptjs": "^3.0.3",
     "embla-carousel-react": "^8.6.0",
     "google-auth-library": "^11.4.1",
@@ -21,6 +23,7 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "vite": "^8.4.6"
   }
 }
