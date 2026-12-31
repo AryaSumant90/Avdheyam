@@ -434,8 +434,8 @@ hr {
 }
 .guru {
   position: fixed;
-  bottom: 24px;
-  right: 26px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: max(26px, env(safe-area-inset-left));
   border-radius: 40px;
   box-shadow: 0 5px 20px #0e294136;
   z-index: 3;
@@ -764,8 +764,8 @@ progress {
     align-items: flex-start !important;
   }
   .guru {
-    right: 14px;
-    bottom: 15px;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(15px, env(safe-area-inset-bottom));
   }
   .tools strong {
     width: 34px;
