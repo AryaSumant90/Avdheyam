@@ -6,6 +6,8 @@ import {
   Library,
   FeaturedCatalog,
   ResourceLibrary,
+  adminTools,
+  adminToolUrl,
   Admin,
   Publish,
   request,
@@ -494,13 +496,24 @@ function App() {
                 [BookOpen, "E-books", "/resources?type=ebook"],
                 [BookMarked, "Syllabus", "/resources?type=syllabus"],
                 [FileText, "Previous Year Papers", "/pyq"],
-              ].map(([Icon, title, href]) => (
-                <a className="browseTile" href={href} key={href}>
-                  <span className="browseIcon"><Icon aria-hidden="true" /></span>
-                  <span>{title}</span>
-                  <ChevronRight aria-hidden="true" className="browseChevron" />
-                </a>
-              ))}
+              ].map(([Icon, title, href]) => {
+                const tool = adminTools.find((t) => t.label === title);
+                return (
+                  <div className="browseCell" key={href}>
+                    <a className="browseTile" href={href}>
+                      <span className="browseIcon"><Icon aria-hidden="true" /></span>
+                      <span>{title}</span>
+                      <ChevronRight aria-hidden="true" className="browseChevron" />
+                    </a>
+                    {staff && tool && (!tool.adminOnly || canQuiz) && (
+                      <div className="browseStaffActions">
+                        <a href={adminToolUrl(tool, true)}>{tool.action}</a>
+                        <a href={adminToolUrl(tool)}>Manage</a>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
