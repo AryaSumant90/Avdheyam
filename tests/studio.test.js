@@ -12,9 +12,9 @@ test("question bank", () => {
     }
   }
 });
-test("quiz source notes allow 24,000 characters without widening Ask Guru's limit", () => {
-  assert.equal(notesWithinLimit("x".repeat(24000), true), true);
-  assert.equal(notesWithinLimit("x".repeat(24001), true), false);
+test("quiz source notes allow 100,000 characters without widening Ask Guru's limit", () => {
+  assert.equal(notesWithinLimit("x".repeat(100000), true), true);
+  assert.equal(notesWithinLimit("x".repeat(100001), true), false);
   assert.equal(notesWithinLimit("x".repeat(12000), false), true);
   assert.equal(notesWithinLimit("x".repeat(12001), false), false);
 });

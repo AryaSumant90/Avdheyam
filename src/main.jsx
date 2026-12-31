@@ -1049,7 +1049,7 @@ function Tutor({ api, open, close }) {
     </div>
   );
 }
-const quizNotesLimit = 24000;
+const quizNotesLimit = 100000;
 async function extract(file) {
   if (file.size > 8000000) throw Error("Choose a file under 8 MB.");
   if (file.name.toLowerCase().endsWith(".txt")) return file.text();
@@ -1169,7 +1169,7 @@ function Studio({ api, editor, start, db, update }) {
                       let s = await extract(file);
                       write(s.slice(0, quizNotesLimit));
                       if (s.length > quizNotesLimit)
-                        say("Only the first 24,000 characters were imported.");
+                        say("Only the first 100,000 characters were imported.");
                     } catch (err) {
                       say(err.message);
                     } finally {

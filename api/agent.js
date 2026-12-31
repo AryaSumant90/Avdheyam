@@ -14,7 +14,7 @@ const valid = (q) =>
   typeof q.why === "string" &&
   q.why.trim();
 export const notesWithinLimit = (notes, quiz) =>
-  typeof notes === "string" && notes.length <= (quiz ? 24000 : 12000);
+  typeof notes === "string" && notes.length <= (quiz ? 100000 : 12000);
 export default async function handler(req, res) {
   const env = process.env;
   const models = (
