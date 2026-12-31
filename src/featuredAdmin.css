@@ -1,0 +1,89 @@
+.featureManager {
+  max-width: 1050px;
+  margin: auto;
+}
+.featureBar,
+.featureRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  margin-top: 12px;
+}
+.featureBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff3de;
+}
+.featureBar .primary {
+  margin-left: auto;
+}
+.featureManager [role="status"]:not(:empty) {
+  padding: 12px;
+  color: var(--navy);
+  font-weight: 700;
+  background: #f3eadb;
+}
+.featureRow {
+  display: grid;
+  grid-template-columns: 30% 1fr auto;
+}
+.featureRow > img {
+  width: 100%;
+  aspect-ratio: 3;
+  object-fit: contain;
+  background: #102e50;
+  border-radius: 10px;
+}
+.featureRow > div {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+.featureRow label {
+  font-weight: 700;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.featureRow input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--navy);
+  margin: 0;
+}
+.featureRow input[hidden] {
+  display: none;
+}
+.featureManager small {
+  font: 500 14px "DM Sans Variable";
+  color: #89511a;
+}
+@media (max-width: 740px) {
+  .featureRow {
+    grid-template-columns: 1fr;
+  }
+  .featureBar {
+    gap: 8px;
+    padding: 10px;
+    font-size: 13px;
+  }
+  .featureBar .primary {
+    padding: 0 10px;
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .featureRow .secondary {
+    min-height: 40px;
+  }
+}

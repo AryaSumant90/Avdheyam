@@ -1,3 +1,4 @@
+import FeaturedAdmin from "./FeaturedAdmin";
 import {Highlights} from "./Shelves";
 import { bank, courses as studyCourses } from "./content.js";
 import React, { useState as state, useEffect as effect, useRef } from "react";
@@ -398,7 +399,9 @@ function useCatalog(session) {
 export function FeaturedCatalog({ session,...props }) {
   const { data } = useCatalog(session);
   const published=(data?.courses || []).map(c=>({...c,image:safe(c.thumbnail) && !/google\.com\/imgres/.test(c.thumbnail) ? safe(c.thumbnail) : courseFallback}));
-  return <Highlights published={published} {...props}/>;
+  if (!data && session.configured !== false) return null;
+  if (data?.featured?.order.length===0) return null;
+  return <Highlights key={JSON.stringify(data?.featured?.order)} published={published} featured={data?.featured} {...props}/>;
 }
 export function ResourceLibrary({ session }) {
   const type = new URLSearchParams(location.search).get("type") || "video";
@@ -1008,6 +1011,7 @@ export function Admin({ session, studio, editor, goto }) {
     }
   }
   effect(() => {
+    if (initialSection==="featured" && session.user.role==="admin") return;
     run(async () => {});
     if (["/admin/pyq/create", "/admin/courses/new"].includes(location.pathname) || (params.get("new") === "1" && ["courses", "lectures", "avResources", "pyqs"].includes(kind)))
       form(preset(kind, scope));
@@ -1066,6 +1070,7 @@ export function Admin({ session, studio, editor, goto }) {
         .toLowerCase()
         .includes(term.toLowerCase()),
     );
+  if (admin && initialSection==="featured") return <FeaturedAdmin request={request} readFile={fileBase64} safe={safe}/>;
   return (
     <>
       <div className="between adminTitle">
@@ -1085,6 +1090,10 @@ export function Admin({ session, studio, editor, goto }) {
         <section className="adminBrowseTools" aria-label="Manage Browse sections">
           <h3>Browse · Admin tools</h3>
           <div className="browseGrid">
+            {admin && <div className="panel adminQuickCard">
+              <b>Featured Courses</b>
+              <a className="link" href="/admin?section=featured">Choose courses & upload banners <ArrowRight /></a>
+            </div>}
             {adminTools.filter((t) => !t.adminOnly || admin).map((t) => (
               <div className="panel adminQuickCard" key={t.label}>
                 <b>{t.label}</b>

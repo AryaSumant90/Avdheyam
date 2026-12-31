@@ -1,3 +1,4 @@
+import { courses as builtIns } from "../src/content.js";
 import { ObjectId } from "mongodb";
 import { database, current, ensure, id, staff } from "../server/store.js";
 import { account } from "../server/accounts.js";
@@ -26,7 +27,7 @@ const url = (v) => {
 const assetPattern = /^\/api\/portal\?asset=[a-f0-9]{24}$/;
 async function uploadAsset(db, encoded, type) {
   const maxBytes = type === "pdf" ? 3000000 : 1500000;
-  ensure(typeof encoded === "string" && encoded.length <= Math.ceil(maxBytes / 3) * 4, type === "pdf" ? "PDF must be 3 MB or smaller." : "Thumbnail must be 1.5 MB or smaller.");
+  ensure(typeof encoded === "string" && encoded.length <= Math.ceil(maxBytes / 3) * 4, type === "pdf" ? "PDF must be 3 MB or smaller." : "Image must be 1.5 MB or smaller.");
   const bytes = Buffer.from(encoded, "base64");
   ensure(bytes.length > 0 && bytes.length <= maxBytes, "Invalid file size.");
   const mime = type === "pdf"
@@ -191,6 +192,65 @@ async function save(db, user, b) {
   });
   return { id: r.insertedId };
 }
+const builtinKeys = builtIns.map((c) => "lesson-" + c.i);
+async function featured(db, courses, includeHidden = false) {
+  const settings = await db
+    .collection("avSettings")
+    .findOne({ _id: "featured" });
+  const available = new Set([
+    ...courses.map((c) => String(c._id)),
+    ...builtinKeys,
+  ]);
+  const order = (settings?.order ?? [...available]).filter((key) =>
+    available.has(key),
+  );
+  const visible = includeHidden ? available : new Set(order);
+  const banners = Object.fromEntries(
+    Object.entries(settings?.banners ?? {}).filter(([key]) => visible.has(key)),
+  );
+  return { order, banners };
+}
+async function editFeatured(db, b) {
+  const settings = db.collection("avSettings");
+  const courses = await db
+    .collection("courses")
+    .find(
+      { isPublished: true },
+      { projection: { title: 1, thumbnail: 1, level: 1, price: 1 } },
+    )
+    .sort({ createdAt: -1 })
+    .toArray();
+  const valid = new Set([...courses.map((c) => String(c._id)), ...builtinKeys]);
+  if (b.action === "featuredAdmin")
+    return { courses, ...(await featured(db, courses, true)) };
+  if (b.action === "featuredOrder") {
+    ensure(
+      Array.isArray(b.order) &&
+        b.order.length === new Set(b.order).size &&
+        b.order.every((key) => valid.has(key)),
+      "Choose published courses only. Refresh and retry.",
+    );
+    await settings.updateOne(
+      { _id: "featured" },
+      { $set: { order: b.order } },
+      { upsert: true },
+    );
+    return { order: b.order };
+  }
+  ensure(valid.has(b.key), "Choose a published course.");
+  const field = "banners." + b.key;
+  const path =
+    b.remove === true ? null : await uploadAsset(db, b.image, "image");
+  const previous = await settings.findOneAndUpdate(
+    { _id: "featured" },
+    path ? { $set: { [field]: path } } : { $unset: { [field]: 1 } },
+    { upsert: true, returnDocument: "before", includeResultMetadata: false },
+  );
+  const old = previous?.banners?.[b.key];
+  if (old && assetPattern.test(old))
+    await db.collection("avUploads").deleteOne({ _id: id(old.split("=")[1]) });
+  return { path };
+}
 async function readCatalog(db) {
   const [courses, quizzes, pyqs] = await Promise.all(
     ["courses", "quizzes", "pyqs"].map((kind) =>
@@ -221,6 +281,7 @@ async function readCatalog(db) {
   const courseMap = new Map(courses.map((o) => [String(o._id), o]));
   return {
     courses, quizzes, pyqs,
+    featured: await featured(db,courses),
     liveCourseIds: liveCourseIds.map(String),
     resources: [...resources, ...publicLectures.map((l) => ({
       _id: "lecture-" + l._id,
@@ -257,7 +318,13 @@ export default async function handler(req, res) {
         const path = "/api/portal?asset=" + asset;
         const published = await db.collection("avResources").findOne({ fileUrl: path, isPublished: true }, { projection: { _id: 1 } }) ||
           await db.collection("courses").findOne({ thumbnail: path, isPublished: true }, { projection: { _id: 1 } });
-        ensure(published || staff(await current(req)), "File unavailable.", 404);
+        let visible=published;
+        if(!visible){
+          const config=await db.collection("avSettings").findOne({_id:"featured"});
+          const key=Object.keys(config?.banners || {}).find(k=>config.banners[k]===path);
+          if(key && (!config.order || config.order.includes(key))) visible=builtinKeys.includes(key)||await db.collection("courses").findOne({_id:id(key),isPublished:true},{projection:{_id:1}});
+        }
+        ensure(visible || staff(await current(req)), "File unavailable.", 404);
         const file = await db.collection("avUploads").findOne({ _id: assetId });
         ensure(file && ["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.mime), "File unavailable.", 404);
         res.setHeader("Content-Type", file.mime);
@@ -364,6 +431,12 @@ export default async function handler(req, res) {
     ensure(isStaff, "Staff access required.", 403);
     if (b.kind === "quizzes")
       ensure(user.role === "admin", "Only admins can publish quizzes.", 403);
+    if (["featuredAdmin","featuredOrder","featuredBanner"].includes(a)) {
+      ensure(user.role==="admin","Admin access required.",403);
+      const result=await editFeatured(db,b);
+      if(a!=="featuredAdmin") cached=null;
+      return res.json(result);
+    }
     if (a === "price") {
       ensure(user.role === "admin", "Admin access required.", 403);
       ensure(["courses", "quizzes"].includes(b.kind));

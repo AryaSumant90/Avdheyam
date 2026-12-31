@@ -57,17 +57,24 @@ export function Browse({ children }) {
     </section>
   );
 }
-export function Highlights({ published, open, db, mark }) {
+export function Highlights({ published, featured, open, db, mark }) {
+  const available = [...published, ...courses];
+  const byKey = new Map(available.map((c) => [c._id ?? "lesson-" + c.i, c]));
+  const slides = featured
+    ? featured.order.map((key) => byKey.get(key)).filter(Boolean)
+    : available;
+  const multiple = slides.length > 1;
   const [ref, api] = useEmblaCarousel({
     ...options,
-    loop: true,
+    loop: slides.length > 2,
+    containScroll: false,
     align: "center",
     duration: 32,
   });
   const [paused, pause] = useState(() => matchMedia(motion).matches);
   const [hover, setHover] = useState(false);
   const [index, setIndex] = useState(0);
-  const slides = [...published, ...courses];
+
   useEffect(() => {
     if (!api) return;
     const select = () => setIndex(api.selectedScrollSnap());
@@ -91,12 +98,13 @@ export function Highlights({ published, open, db, mark }) {
     };
   }, [api]);
   useEffect(() => {
-    if (!api || paused || hover) return;
+    if (!api || paused || hover || !multiple) return;
     const timer = setInterval(() => {
-      if (!document.hidden) api.scrollNext();
+      if (!document.hidden)
+        api.canScrollNext() ? api.scrollNext() : api.scrollTo(0);
     }, 4200);
     return () => clearInterval(timer);
-  }, [api, paused, hover, index]);
+  }, [api, paused, hover, index, multiple]);
   return (
     <section
       className="spotlight"
@@ -127,6 +135,7 @@ export function Highlights({ published, open, db, mark }) {
           <div className="banners">
             {slides.map((c, i) => {
               const free = !c._id;
+              const banner = featured?.banners[c._id ?? "lesson-" + c.i];
               const saved = free && db.saved.includes(c.i);
               const Tag = free ? "button" : "a";
               const action = free
@@ -148,35 +157,52 @@ export function Highlights({ published, open, db, mark }) {
                   inert={index !== i}
                 >
                   <div className={"poster tone" + (i % 4)}>
-                    <img
-                      alt=""
-                      draggable="false"
-                      src={free ? "/" + c.img + ".webp" : c.image}
-                      onError={(e) => {
-                        if (!e.currentTarget.src.endsWith("/hero.webp"))
-                          e.currentTarget.src = "/hero.webp";
-                      }}
-                    />
-                    <Tag {...action} className="posterCopy" draggable="false">
-                      <span>
-                        {c.level?.replaceAll("_", " ")} ·{" "}
-                        {c.price > 0 ? "₹" + c.price : "Free"}
-                      </span>
-                      <strong>{c.title}</strong>
-                      <small>
-                        {free
-                          ? c.sa + "  ·  3 lessons"
-                          : c.subject || c.description}
-                      </small>
-                      <b>
-                        {free
-                          ? c.lessons.some((l) => db.done.includes(l.id))
-                            ? "Resume course"
-                            : "Start course"
-                          : "View course"}{" "}
-                        <ArrowRight />
-                      </b>
-                    </Tag>
+                    {banner ? (
+                      <Tag
+                        {...action}
+                        className="fullBanner"
+                        aria-label={"Open " + c.title}
+                        draggable="false"
+                      >
+                        <img src={banner} alt={c.title} draggable="false" />
+                      </Tag>
+                    ) : (
+                      <>
+                        <img
+                          alt=""
+                          draggable="false"
+                          src={free ? "/" + c.img + ".webp" : c.image}
+                          onError={(e) => {
+                            if (!e.currentTarget.src.endsWith("/hero.webp"))
+                              e.currentTarget.src = "/hero.webp";
+                          }}
+                        />
+                        <Tag
+                          {...action}
+                          className="posterCopy"
+                          draggable="false"
+                        >
+                          <span>
+                            {c.level?.replaceAll("_", " ")} ·{" "}
+                            {c.price > 0 ? "₹" + c.price : "Free"}
+                          </span>
+                          <strong>{c.title}</strong>
+                          <small>
+                            {free
+                              ? c.sa + "  ·  3 lessons"
+                              : c.subject || c.description}
+                          </small>
+                          <b>
+                            {free
+                              ? c.lessons.some((l) => db.done.includes(l.id))
+                                ? "Resume course"
+                                : "Start course"
+                              : "View course"}{" "}
+                            <ArrowRight />
+                          </b>
+                        </Tag>
+                      </>
+                    )}
                     {free && (
                       <button
                         className="posterSave"
@@ -193,25 +219,27 @@ export function Highlights({ published, open, db, mark }) {
             })}
           </div>
         </div>
-        <Arrows api={api} label="featured course" loop />
+        {multiple && <Arrows api={api} label="featured course" />}
       </div>
-      <div className="indicator">
-        <button
-          className="togglePlay"
-          aria-label={paused ? "Play slides" : "Pause slides"}
-          onClick={() => pause(!paused)}
-        >
-          {paused ? <Play /> : <Pause />}
-        </button>
-        {slides.map((c, i) => (
+      {multiple && (
+        <div className="indicator">
           <button
-            key={i}
-            aria-label={"Show " + c.title}
-            aria-current={i === index}
-            onClick={() => api.scrollTo(i)}
-          />
-        ))}
-      </div>
+            className="togglePlay"
+            aria-label={paused ? "Play slides" : "Pause slides"}
+            onClick={() => pause(!paused)}
+          >
+            {paused ? <Play /> : <Pause />}
+          </button>
+          {slides.map((c, i) => (
+            <button
+              key={i}
+              aria-label={"Show " + c.title}
+              aria-current={i === index}
+              onClick={() => api.scrollTo(i)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

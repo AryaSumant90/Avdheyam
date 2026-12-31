@@ -199,6 +199,51 @@ test(
         videoUrl: "https://example.org/video",
       },
     });
+    const slideOrder = ["lesson-2", course.id];
+    for (const action of ["featuredAdmin", "featuredOrder", "featuredBanner"]) {
+      await call(student, action, { order: slideOrder }, 403);
+    }
+    await call(
+      teacher,
+      "featuredOrder",
+      { order: ["lesson-0", "lesson-0"] },
+      400,
+    );
+    await call(teacher, "featuredOrder", { order: ["invalid"] }, 400);
+    await call(teacher, "featuredOrder", { order: slideOrder });
+    const key = course.id;
+    await call(teacher, "featuredBanner", { key, image: "dGVzdA==" }, 400);
+    const image =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const { path } = await call(teacher, "featuredBanner", { key, image });
+    assert.match(path, /asset=[0-9a-f]{24}$/);
+    assert.deepEqual((await call("", "catalog")).featured, {
+      order: slideOrder,
+      banners: { [key]: path },
+    });
+    await call(teacher, "visibility", {
+      kind: "courses",
+      id: key,
+      publish: false,
+    });
+    assert.deepEqual((await call("", "catalog")).featured, {
+      order: ["lesson-2"],
+      banners: {},
+    });
+    await call(teacher, "featuredOrder", { order: slideOrder }, 400);
+    await call(teacher, "visibility", {
+      kind: "courses",
+      id: key,
+      publish: true,
+    });
+    await call(teacher, "featuredOrder", { order: [] });
+    assert.deepEqual((await call("", "catalog")).featured, {
+      order: [],
+      banners: {},
+    });
+    assert.equal((await call(teacher, "featuredAdmin")).banners[key], path);
+    await call(teacher, "featuredBanner", { key, remove: true });
+    assert.equal(await db.collection("avUploads").countDocuments({}), 0);
     const lessons = () =>
       call(student, "open", { id: course.id, kind: "courses" });
     assert.equal((await lessons()).lectures.length, 0);
