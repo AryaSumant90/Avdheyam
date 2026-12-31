@@ -224,6 +224,20 @@ function App() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
+  effect(() => {
+    if (!menu) return;
+    const outside = (event) => {
+      if (!event.target.closest?.(".siteHeader")) toggle(false);
+    };
+    const desktop = matchMedia("(min-width: 1151px)");
+    const closeDesktop = (event) => { if (event.matches) toggle(false); };
+    document.addEventListener("pointerdown", outside);
+    desktop.addEventListener("change", closeDesktop);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      desktop.removeEventListener("change", closeDesktop);
+    };
+  }, [menu]);
   const update = (x) => set((old) => ({ ...old, ...x }));
   const active = () => [...new Set([...db.days, day()])];
   let streak = 0,
@@ -362,15 +376,16 @@ function App() {
   const total = db.history.reduce((n, x) => n + x.size, 0);
   return (
     <>
-      <header>
-        <div className="wrap between">
-          <button className="brand row" onClick={() => goto("Home")}>
-            <img src="/logo.webp" />
-            <span>
-              Avdheyam<b>SANSKRIT</b>
+      <header className="siteHeader">
+        <div className="wrap headerInner">
+          <button className="brand headerBrand" aria-label="Avdheyam Sanskrit home" onClick={() => goto("Home")}>
+            <img src="/logo.webp" alt="" />
+            <span className="headerWordmark">
+              <span lang="sa">अवधेयं संस्कृतम्</span>
+              <b>AVDHEYAM SANSKRIT</b>
             </span>
           </button>
-          <nav className={menu ? "show" : ""}>
+          <nav id="site-navigation" aria-label="Main navigation" className={menu ? "headerNav show" : "headerNav"}>
             {[
               pages[0],
               pages[1],
@@ -378,60 +393,41 @@ function App() {
               "Quizzes",
               ...(canQuiz ? [pages[2]] : []),
               pages[3],
-              ...(staff ? ["Admin"] : []),
-            ].map((p) => (
-              <button
-                key={p}
-                className={
-                  p === page ||
-                  (page === "Lesson" && p === "Courses") ||
-                  (["Editor", "Test"].includes(page) && p === pages[2])
-                    ? "on"
-                    : ""
-                }
-                onClick={() => nav(p)}
-              >
-                {p}
-              </button>
-            ))}
-            {!staff && (
-              <>
-                <button className="extra" onClick={() => goto("About")}>
-                  About Us
+              ...(staff ? ["Admin"] : ["About", "Contact"]),
+              "Saved",
+            ].map((p) => {
+              const selected =
+                p === page ||
+                (page === "Lesson" && p === "Courses") ||
+                (["Editor", "Test"].includes(page) && p === pages[2]);
+              const label = ({ About: "About Us", Contact: "Contact Us", Saved: "Saved courses" })[p] || p;
+              return (
+                <button
+                  key={p}
+                  className={[(selected ? "on" : ""), (p === "Saved" ? "headerSavedMobile" : "")].filter(Boolean).join(" ")}
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => nav(p)}
+                >
+                  {label}
                 </button>
-                <button className="extra" onClick={() => goto("Contact")}>
-                  Contact Us
-                </button>
-              </>
-            )}
+              );
+            })}
           </nav>
-          <div className="row tools">
-            <button aria-label="Saved courses" onClick={() => goto("Saved")}>
+          <div className="headerActions">
+            <button className="headerIcon headerSaved" title="Saved courses" aria-label="Saved courses" onClick={() => goto("Saved")}>
               <Bookmark />
             </button>
-            <i />
             {session.user ? (
-              <button
-                className="row"
-                aria-label="Account"
-                onClick={() => goto("Account")}
-              >
-                <strong>{Array.from(db.name)[0].toUpperCase()}</strong>
+              <button className="headerAccount" aria-label="My account" title="My account" onClick={() => goto("Account")}>
+                <strong>{Array.from(db.name || "Student")[0].toUpperCase()}</strong>
                 <ChevronDown size={16} />
               </button>
             ) : (
-              <button
-                className="primary loginBtn"
-                onClick={() => goto("Login")}
-              >
-                Log in
+              <button className="headerLogin" onClick={() => goto("Login")}>
+                Log in <ArrowRight aria-hidden="true" />
               </button>
             )}
-            <button
-              className="mobile"
-              aria-label="Menu"
-              onClick={() => toggle(!menu)}
-            >
+            <button className="headerIcon headerMenu" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} aria-controls="site-navigation" onClick={() => toggle(!menu)}>
               {menu ? <X /> : <Menu />}
             </button>
           </div>
