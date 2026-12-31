@@ -51,6 +51,9 @@ import {
   Play,
   Moon,
   Sun,
+  Send,
+  MessageCircle,
+  RotateCcw,
 } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/playfair-display/wght.css";
@@ -872,19 +875,22 @@ function App() {
       {popup && (
         <div className="overlay" onClick={() => pop("")}>
           <div
-            className="panel modal"
+            className={
+              "panel modal " + (popup === "Ask Guru" ? "guruModal" : "")
+            }
             role="dialog"
             aria-label={popup}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="between">
-              <h3>{popup}</h3>
-              <button aria-label="Close" onClick={() => pop("")}>
-                <X />
-              </button>
-            </div>
             {popup === "Profile" ? (
-              <form
+              <>
+                <div className="between">
+                  <h3>{popup}</h3>
+                  <button aria-label="Close" onClick={() => pop("")}>
+                    <X />
+                  </button>
+                </div>
+                <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   update({
@@ -900,8 +906,9 @@ function App() {
                 <p>Your profile, quizzes and progress stay on this device.</p>
                 <button className="primary">Save profile</button>
               </form>
+              </>
             ) : (
-              <Tutor api={api} open={open} />
+              <Tutor api={api} open={open} close={() => pop("")} />
             )}
           </div>
         </div>
@@ -921,9 +928,16 @@ function Code({ api }) {
     </label>
   ) : null;
 }
-function Tutor({ api, open }) {
+function Tutor({ api, open, close }) {
   const [q, ask] = state(""),
-    [answer, reply] = state(""),
+    [messages, setMessages] = state([
+      {
+        role: "assistant",
+        text: api.enabled
+          ? "नमस्ते! Ask me a Sanskrit grammar, literature or exam question."
+          : "नमस्ते! Search for a lesson, or ask after the AI provider is configured.",
+      },
+    ]),
     [busy, wait] = state(false);
   const found = courses
     .flatMap((c) => c.lessons.map((l, i) => ({ c, l, i })))
@@ -934,51 +948,105 @@ function Tutor({ api, open }) {
     )
     .slice(0, 4);
   return (
-    <>
-      <p>
-        {api.enabled
-          ? "Ask a Sanskrit question or find a lesson."
-          : "Search the lesson library. AI answers require a provider key."}
-      </p>
-      <textarea
-        maxLength={500}
-        placeholder="Try sandhi, रामः or literature"
-        value={q}
-        onChange={(e) => {
-          ask(e.target.value);
-          reply("");
+    <div className="guruChat">
+      <header className="guruChatHeader">
+        <div className="guruChatIdentity">
+          <span className="guruAvatar"><MessageCircle /></span>
+          <div>
+            <strong>Ask Guru</strong>
+            <span>{api.enabled ? "Sanskrit AI assistant" : "Lesson search"}</span>
+          </div>
+        </div>
+        <div className="guruChatTools">
+          <button
+            type="button"
+            aria-label="Reset conversation"
+            onClick={() => setMessages([messages[0]])}
+          >
+            <RotateCcw />
+          </button>
+          <button type="button" aria-label="Close chat" onClick={close}>
+            <X />
+          </button>
+        </div>
+      </header>
+      <div className="guruChatMessages" aria-live="polite">
+        {messages.map((message, i) => (
+          <div
+            key={i}
+            className={"guruMessage " + (message.role === "user" ? "user" : "assistant")}
+          >
+            {message.text}
+          </div>
+        ))}
+        {busy && (
+          <div className="guruTyping" aria-label="Guru is typing">
+            <i /><i /><i />
+          </div>
+        )}
+        {!busy && found.length > 0 && (
+          <div className="guruSuggestions">
+            <span>Suggested lessons</span>
+            {found.slice(0, 3).map(({ c, l, i }) => (
+              <button key={l.id} onClick={() => open(c, i)}>
+                <BookOpen />
+                {l.name}
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <form
+        className="guruComposer"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const text = q.trim();
+          if (!text || busy || !api.enabled) return;
+          ask("");
+          setMessages((old) => [...old, { role: "user", text }]);
+          wait(true);
+          try {
+            const data = await agent({ topic: text, mode: "tutor" });
+            setMessages((old) => [
+              ...old,
+              { role: "assistant", text: data.answer },
+            ]);
+          } catch (error) {
+            setMessages((old) => [
+              ...old,
+              { role: "assistant", text: error.message || "I could not answer that. Please try again." },
+            ]);
+          } finally {
+            wait(false);
+          }
         }}
-      />
-      <Code api={api} />
-      {api.enabled && (
-        <button
-          className="primary"
-          disabled={busy || !q.trim()}
-          onClick={async () => {
-            wait(true);
-            try {
-              reply((await agent({ topic: q, mode: "tutor" })).answer);
-            } catch (e) {
-              reply(e.message);
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          {busy ? "Thinking…" : "Ask Guru"}
-        </button>
-      )}
-      <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
-      {!found.length && !answer && (
-        <p>No matching lesson. Try a shorter keyword.</p>
-      )}
-      {found.map(({ c, l, i }) => (
-        <button key={l.id} className="between item" onClick={() => open(c, i)}>
-          {l.name}
-          <ArrowRight />
-        </button>
-      ))}
-    </>
+      >
+        <Code api={api} />
+        <div className="guruInputRow">
+          <textarea
+            rows="1"
+            maxLength={500}
+            placeholder="Ask about sandhi, grammar..."
+            value={q}
+            onChange={(e) => ask(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <button
+            type="submit"
+            aria-label="Send message"
+            disabled={busy || !q.trim() || !api.enabled}
+          >
+            <Send />
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 const quizNotesLimit = 24000;

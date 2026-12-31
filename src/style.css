@@ -547,6 +547,221 @@ textarea {
   max-height: 85dvh;
   overflow: auto;
 }
+.panel.modal.guruModal {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(390px, calc(100vw - 32px));
+  height: min(620px, calc(100dvh - 48px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 252, 247, 0.96);
+  box-shadow: 0 24px 70px rgba(16, 46, 80, 0.28);
+  z-index: 11;
+  animation: guruSlideIn 180ms ease-out;
+}
+.guruChat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+.guruChatHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 72px;
+  padding: 13px 14px 13px 16px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(135deg, #102e50, #1b496f);
+  color: white;
+}
+.guruChatIdentity,
+.guruChatTools,
+.guruInputRow {
+  display: flex;
+  align-items: center;
+}
+.guruChatIdentity {
+  gap: 11px;
+  min-width: 0;
+}
+.guruAvatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.guruAvatar svg {
+  color: #ffce78;
+}
+.guruChatIdentity div {
+  display: grid;
+  gap: 2px;
+}
+.guruChatIdentity strong {
+  color: white;
+  font: 700 17px "DM Sans Variable";
+}
+.guruChatIdentity span:last-child {
+  color: #d8e4ef;
+  font-size: 12px;
+}
+.guruChatTools {
+  gap: 4px;
+}
+.guruChatTools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: white;
+}
+.guruChatTools button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+.guruChatTools svg {
+  width: 17px;
+  height: 17px;
+}
+.guruChatMessages {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 16px;
+  background:
+    radial-gradient(circle at top right, rgba(183, 139, 78, 0.09), transparent 38%),
+    #fbfaf7;
+}
+.guruMessage {
+  width: fit-content;
+  max-width: 86%;
+  margin-bottom: 10px;
+  padding: 11px 13px;
+  line-height: 1.55;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 15px;
+}
+.guruMessage.assistant {
+  color: #26384a;
+  background: white;
+  border: 1px solid #e5ded2;
+  border-bottom-left-radius: 5px;
+  box-shadow: 0 4px 14px rgba(16, 46, 80, 0.06);
+}
+.guruMessage.user {
+  margin-left: auto;
+  color: white;
+  background: #1b496f;
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 5px 14px rgba(16, 46, 80, 0.14);
+}
+.guruTyping {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  background: white;
+  border: 1px solid #e5ded2;
+  border-radius: 15px 15px 15px 5px;
+}
+.guruTyping i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9e7a4d;
+  animation: guruTyping 900ms infinite ease-in-out;
+}
+.guruTyping i:nth-child(2) { animation-delay: 150ms; }
+.guruTyping i:nth-child(3) { animation-delay: 300ms; }
+.guruSuggestions {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+}
+.guruSuggestions > span {
+  color: #8a7154;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+.guruSuggestions button {
+  display: grid;
+  grid-template-columns: 18px 1fr 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  text-align: left;
+  color: #1b496f;
+  background: #fff;
+  border: 1px solid #e5ded2;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.guruSuggestions button svg {
+  width: 16px;
+  height: 16px;
+}
+.guruComposer {
+  display: block;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.96);
+}
+.guruComposer label {
+  margin: 0 0 8px;
+}
+.guruInputRow {
+  gap: 8px;
+}
+.guruInputRow textarea {
+  min-height: 44px;
+  max-height: 110px;
+  margin: 0;
+  resize: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  line-height: 22px;
+}
+.guruInputRow > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  color: white;
+  background: #1b496f;
+}
+.guruInputRow > button:disabled {
+  background: #aeb6be;
+}
+.guruInputRow > button svg {
+  width: 18px;
+  height: 18px;
+}
+@keyframes guruSlideIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes guruTyping {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
 .narrow {
   max-width: 780px;
   margin: auto;
@@ -807,6 +1022,13 @@ progress {
     width: 46px;
     font-size: 0;
     gap: 0;
+  }
+  .panel.modal.guruModal {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+    height: min(72dvh, 620px);
+    border-radius: 18px;
   }
   .dock {
     padding-right: 0;
@@ -1385,6 +1607,29 @@ html[data-theme="dark"] select {
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
   color: #95a3b5;
+}
+html[data-theme="dark"] .panel.modal.guruModal,
+html[data-theme="dark"] .guruComposer,
+html[data-theme="dark"] .guruChatMessages {
+  background-color: #111b27;
+  border-color: #354458;
+}
+html[data-theme="dark"] .guruChatMessages {
+  background:
+    radial-gradient(circle at top right, rgba(239, 182, 110, 0.07), transparent 38%),
+    #111b27;
+}
+html[data-theme="dark"] .guruMessage.assistant,
+html[data-theme="dark"] .guruTyping,
+html[data-theme="dark"] .guruSuggestions button {
+  background: #1b2836;
+  border-color: #354458;
+  color: #dfe7ef;
+}
+html[data-theme="dark"] .guruInputRow textarea {
+  background: #141e2a;
+  border-color: #46566a;
+  color: #e7edf5;
 }
 html[data-theme="dark"] .answer.right {
   background: #173b32;
